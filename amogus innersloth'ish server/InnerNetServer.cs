@@ -97,11 +97,9 @@ public class InnerNetServer
                     if (Clients.Count > 0)
                     {
                         Host = Clients.OrderBy(x => npi.PlayerId).ToList()[0];
-                        Console.WriteLine($"new host {Host.PlayerName}");
                     }
                     else
                     {
-                        Console.WriteLine("not enough players :( disposing");
                         Dispose();
                         return;
                     }
@@ -161,7 +159,6 @@ public class InnerNetServer
                     w.EndMessage();
                     Broadcast(w);
                     w.Recycle();
-                    Console.WriteLine("creating final lobby expire timer");
                     finalExpireTimer = new Timer((_) =>
                     {
                         foreach (var player in Clients.ToList())
@@ -1046,8 +1043,6 @@ public class InnerNetServer
                         {
                             if (sendOption == SendOption.None && netObj as CustomNetworkTransform == null)
                             {
-                                Console.WriteLine(sendOption == SendOption.None && netObj as CustomNetworkTransform == null);
-                                Console.WriteLine(netObj.GetType());
                                 KickPlayer(player, true, DisconnectReason.Hacking);
                                 shouldWrite = false;
                                 succeed = false;
@@ -1082,7 +1077,6 @@ public class InnerNetServer
                         var callId = innerReader.ReadByte();
                         if (RpcAntiCheatCheck(player, sendOption, parentTag, innerReader, callId, netObj, sendTarget, out shouldWrite))
                         {
-                            Console.WriteLine($"{player.PlayerName} hacking! (rpc {(RpcCalls)callId})");
                             KickPlayer(player, true, DisconnectReason.Hacking);
                             shouldWrite = false;
                             succeed = false;
@@ -1257,7 +1251,6 @@ public class InnerNetServer
                                 shouldWrite = false;
                                 succeed = false;
                                 KickPlayer(player, true, DisconnectReason.Hacking);
-                                Console.WriteLine($"{player.PlayerName} hacking! (spawnId {spawnId})");
                                 break;
                             }
                             else if (spawnId == 13U)
@@ -1425,10 +1418,6 @@ public class InnerNetServer
                         {
                             result.CopyFrom(innerReader);
                         }
-                        if (!succeed)
-                        {
-                            Console.WriteLine($"didnt succeed, last tag {innerReader.Tag}");
-                        }
                     }
                 }
             }
@@ -1588,7 +1577,6 @@ public class InnerNetServer
                         game.KickPlayer(player, true, DisconnectReason.Hacking);
                         continue;
                     }
-                    //game.Dispose();
                     if (game.expireTimer != null)
                     {
                         game.expireTimer.Dispose();
@@ -1766,7 +1754,6 @@ public class InnerNetServer
                     var target = game.Clients.FirstOrDefault(x => x.ClientId == targetId)!;
                     var ban = reader.ReadBoolean();
                     game.KickPlayer(target, ban, ban ? DisconnectReason.Banned : DisconnectReason.Kicked);
-                    DisconnectPlayer(target, ban ? DisconnectReason.Banned : DisconnectReason.Kicked);
                 }
                 if (tag == 16)
                 {

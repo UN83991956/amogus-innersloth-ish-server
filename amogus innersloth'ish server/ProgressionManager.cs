@@ -15,7 +15,6 @@ public class ProgressionManager
     }
     public void Start()
     {
-        Console.WriteLine("ProgressionManager.Start()");
         string jsonString = "";
         try
         {
