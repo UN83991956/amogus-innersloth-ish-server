@@ -1,5 +1,5 @@
 {
-  "HttpPrefix": "http://+:8080",
+  "HttpPrefix": "http://localhost:8080",
   "ServerIp": "127.0.0.1",
   "Port": 22023
 }
