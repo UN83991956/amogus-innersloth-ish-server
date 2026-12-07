@@ -1,0 +1,97 @@
+<head>
+    <title>Reports</title>
+    <style>
+        body {
+            background-color: black;
+            width: 99%;
+            height: 98%;
+            margin: auto;
+        }
+
+        b, label, link {
+            color: white;
+            font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+        }
+
+        textarea {
+            resize: none;
+        }
+
+        div.main {
+            margin: auto;
+            width: 100%;
+            text-align: center;
+        }
+
+        div.reportList {
+            margin: auto;
+            width: 75%;
+            height: 88%;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scrollbar-width: 0px;
+            border-width: 4px;
+            border-style: solid;
+            border-color: white;
+            border-radius: 8px;
+            padding: 0;
+        }
+        div.reportList::-webkit-scrollbar {
+            display: none;
+        }
+        div.reportContainer {
+            display: flex;
+            justify-content: space-between;
+            align-content: center;
+            height: 10%;
+            width: 100%;
+            background-color:rgb(255 255 255 / .1);
+            border-color: white;
+            border-bottom-style: solid;
+            border-width: 5px;
+        }
+    </style>
+    <script>
+        async function fetchReports() {
+            var authorization = localStorage.getItem('authorization');
+            //try{
+                var response = await (await fetch('/api/reports',{
+                method:'GET',
+                headers: {
+                    Authorization : authorization
+                }
+            }));
+            if (response.status == 403) {
+                window.location = "/login";
+                return;
+            }
+            var response = await response.text();
+            var array = JSON.parse(response);
+            
+            var reportListElement = document.getElementsByClassName("reportList")[0];
+            array.forEach(v => {
+                const element = document.createElement('div');
+                element.className = 'reportContainer';
+                element.innerHTML = '<link style = "font-size: 130%; align-self: center;">' + v.TargetPlayerName +' for ' + v.Reason +'</link><label style = "font-size: 130%; align-self: center;">' + v.StringDateTime  +'</label>';
+                reportListElement.appendChild(element);
+            });
+            //}
+            //catch{
+                //window.location = "/login";
+            //}
+        }
+        fetchReports();
+    </script>
+</head>
+<body>
+    <div class="main">
+        <b style="font-size: 200%" class="reportsLabel">Reports</b>
+        <br>
+        <br>
+        <br>
+        <div class="reportList">
+            
+        </div>
+        <br>
+    </div>
+</body>

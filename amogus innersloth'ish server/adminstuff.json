@@ -1,0 +1,10 @@
+{
+  "AdminAccounts": [
+    {
+      "Username": "root",
+      "Password": "password here"
+    }
+  ],
+  "PlayersBanned": [],
+  "Reports": []
+}
