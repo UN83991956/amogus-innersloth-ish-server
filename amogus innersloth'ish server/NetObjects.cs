@@ -139,7 +139,7 @@ public class PlayerControl : InnerNetObject
     public void SetKillCooldown(float cooldown)
     {
         cooldowns.Murder = true;
-        new Timer((_) => cooldowns.Murder = false, null, (int)(cooldown / 1.1f) * 1000, -1);
+        DelayedTask.Do(cooldown / 1.1f, () => cooldowns.Murder = false);
     }
     public bool IsProtected = false;
     public struct Cooldowns

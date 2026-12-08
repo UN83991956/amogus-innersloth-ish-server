@@ -27,16 +27,13 @@ public static class HttpManager
         public void AddUp()
         {
             RequestsPerMinute++;
-            new Timer((_) => RequestsPerMinute--, null, 60000, -1);
-        }
-        public void RateLimit()
-        {
-            IsRatelimited = true;
-            new Timer((_) => IsRatelimited = false, null, 60000, -1);
+            DelayedTask.Do(60f, () => {
+                RequestsPerMinute--;
+            });
         }
         public string Address;
         public ulong RequestsPerMinute = 0;
-        public bool IsRatelimited = false;
+        public bool IsRatelimited => RequestsPerMinute >= 30;
         public static List<AddressTotalRequests> erm = new();
     }
     public static async Task HandleRequest(HttpListenerContext context, HttpListenerRequest request, HttpListenerResponse response)
@@ -61,10 +58,6 @@ public static class HttpManager
             {
                 thing = new(address);
                 AddressTotalRequests.erm.Add(thing);
-            }
-            if (thing.RequestsPerMinute > 25)
-            {
-                thing.RateLimit();
             }
             if (thing.IsRatelimited)
             {

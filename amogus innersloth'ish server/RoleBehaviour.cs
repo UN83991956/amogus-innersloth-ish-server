@@ -24,7 +24,7 @@ public class GuardianAngelRole : RoleBehaviour
     public override void SetCooldown(float cooldown)
     {
         Player.cooldowns.Protect = true;
-        new Timer((_) => Player.cooldowns.Protect = false, null, (int)(cooldown / 1.1f) * 1000, -1);
+        DelayedTask.Do(cooldown / 1.1f, () => Player.cooldowns.Protect = false);
     }
 }
 public class PhantomRole : RoleBehaviour
@@ -35,7 +35,7 @@ public class PhantomRole : RoleBehaviour
     public override void SetCooldown(float cooldown)
     {
         Player.cooldowns.Vanish = true;
-        new Timer((_) => Player.cooldowns.Vanish = false, null, (int)(cooldown / 1.1f) * 1000, -1);
+        DelayedTask.Do(cooldown / 1.1f, () => Player.cooldowns.Vanish = false);
     }
     public bool IsInvisible = false;
 }

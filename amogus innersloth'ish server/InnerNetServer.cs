@@ -51,8 +51,8 @@ public class InnerNetServer
     }
     public class Game : IDisposable
     {
-        public Timer expireTimer = null!;
-        public Timer finalExpireTimer = null!;
+        public DelayedTask expireTimer = null!;
+        public DelayedTask finalExpireTimer = null!;
         public bool IsPublic = false;
         DateTime createdTime = DateTime.Now;
         public DateTime StartedTime;
@@ -145,8 +145,8 @@ public class InnerNetServer
             }
             if (expireTimer == null)
             {
-                expireTimer = new Timer((_) =>
-                {
+                expireTimer = DelayedTask.Do(9f * 60f, () => {
+                    
                     var obj = allObjects.FirstOrDefault(x => x as LobbyBehaviour != null) as LobbyBehaviour;
                     var w = MessageWriter.Get(SendOption.Reliable);
                     w.StartMessage(5);
@@ -160,15 +160,13 @@ public class InnerNetServer
                     w.EndMessage();
                     Broadcast(w);
                     w.Recycle();
-                    finalExpireTimer = new Timer((_) =>
-                    {
+                    finalExpireTimer = DelayedTask.Do(60f, () => {
                         foreach (var player in Clients.ToList())
                         {
                             InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.LobbyInactivity);
                         }
-                    }, null, 61000, -1);
-
-                }, null, 60000 * 9, -1);
+                    });
+                });
             }
             Console.WriteLine($"player {player.PlayerName} joining {GameCodeParser.IntToGameName(GameId)}");
             player.currentGame = this;
@@ -1495,10 +1493,10 @@ public class InnerNetServer
         var message = args.Message;
 
         player.MessagesPerMinute++;
-        var omg = new Timer((__) =>
+        DelayedTask.Do(60f, () =>
         {
             player.MessagesPerMinute--;
-        }, null, 30000, -1);
+        });
         if (message.Length > 1203)
         {
             DisconnectPlayer(player, DisconnectReason.Hacking);
@@ -1811,7 +1809,7 @@ public class InnerNetServer
                     var reportedPlayerName = "";
                     if (target == null) reportOutcome = ReportOutcome.NotReportedNotFound;
                     player.ReportsPerMinute++;
-                    new Timer((_) => player.ReportsPerMinute--, null, 60000, -1);
+                    DelayedTask.Do(60f, () => player.ReportsPerMinute--);
                     if (player.ReportsPerMinute > 10) reportOutcome = ReportOutcome.NotReportedRateLimit;
                     if (reportOutcome == ReportOutcome.Reported)
                     {
