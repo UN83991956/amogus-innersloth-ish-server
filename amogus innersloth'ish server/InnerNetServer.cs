@@ -1440,7 +1440,7 @@ public class InnerNetServer
             {
                 foreach (var plr in Clients.ToArray())
                 {
-                    InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.Custom, "server shutdowning!");
+                    InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.Custom, "server shutting down!");
                 }
             }
             InnerNetServer.Instance.games.Remove(this);
