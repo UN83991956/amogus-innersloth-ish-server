@@ -216,8 +216,6 @@ public class NetworkedPlayerInfo : InnerNetObject
             NamePlateSequenceId = reader.ReadByte();
         }
 
-        private const string MISSING_COSMETIC_ID = "missing";
-
         public int ColorId = -1;
 
         public string HatId = "missing";

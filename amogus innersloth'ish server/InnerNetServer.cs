@@ -63,6 +63,7 @@ public class InnerNetServer
                 return (int)(DateTime.Now - createdTime).TotalSeconds;
             }
         }
+        public List<Player> recentClients = new();
         public Game(int gameId)
         {
             GameId = gameId;
@@ -173,6 +174,7 @@ public class InnerNetServer
             player.currentGame = this;
             player.InScene = false;
             Clients.Add(player);
+            recentClients.Add(player);
             player.limboState = LimboStates.PreSpawn;
             if (Host == null)
             {
@@ -777,7 +779,6 @@ public class InnerNetServer
                 {
                     shouldWrite = false;
                     if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
                     try
                     {
                         reader.ReadSingle();
@@ -806,7 +807,6 @@ public class InnerNetServer
                 {
                     shouldWrite = false;
                     if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
 
                     if (obj.Data.RoleType != RoleTypes.Phantom) return true;
                     var phantomRole = obj.Data.Role as PhantomRole;
@@ -1729,7 +1729,7 @@ public class InnerNetServer
                     if (alterTag == 1)
                     {
                         var isPublic = reader.ReadBoolean();
-                        game.IsPublic = true;
+                        game.IsPublic = isPublic;
                         var w = MessageWriter.Get(SendOption.Reliable);
                         w.StartMessage(10);
                         w.Write(gameId);
@@ -1913,10 +1913,7 @@ public class InnerNetServer
         {
             this.HandleClientMessage(player, e);
         };
-        udpConnection.Disconnected += delegate (object o, DisconnectedEventArgs e)
-        {
-            this.ClientDisconnect(player, e);
-        };
+        udpConnection.Disconnected += (object? _, DisconnectedEventArgs e) => this.ClientDisconnect(player, e);
         allClients.Add(player);
     }
     void DisconnectPlayer(Player player, DisconnectReason reason, string customReason = "")
