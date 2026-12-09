@@ -133,7 +133,7 @@ public class InnerNetServer
                 InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.Banned);
                 return;
             }
-            if (gameState == GameStates.Started)
+            if (GameState == GameStates.Started)
             {
                 InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.GameStarted);
                 return;
@@ -160,7 +160,7 @@ public class InnerNetServer
                     w.EndMessage();
                     Broadcast(w);
                     w.Recycle();
-                    finalExpireTimer = DelayedTask.Do(60f, () => {
+                    finalExpireTimer = DelayedTask.Do(61f, () => {
                         foreach (var player in Clients.ToList())
                         {
                             InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.LobbyInactivity);
@@ -194,7 +194,7 @@ public class InnerNetServer
 
             w.Recycle();
             player.limboState = LimboStates.NotLimbo;
-            if (gameState == GameStates.Ended)
+            if (GameState == GameStates.Ended)
             {
                 if (player != Host)
                 {
@@ -210,7 +210,7 @@ public class InnerNetServer
                 }
                 else
                 {
-                    gameState = GameStates.NotStarted;
+                    GameState = GameStates.NotStarted;
                     foreach (var plr in Clients)
                     {
                         w = MessageWriter.Get(SendOption.Reliable);
@@ -309,7 +309,7 @@ public class InnerNetServer
                     w.Recycle();
                 }
             }
-            gameState = GameStates.Ended;
+            GameState = GameStates.Ended;
             allObjects.Clear();
             AllPlayers.Clear();
             Clients.Clear();
@@ -395,586 +395,11 @@ public class InnerNetServer
         }
         bool RpcAntiCheatCheck(Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, InnerNetObject netObj, Player sendTarget, out bool shouldWrite)
         {
+            if (netObj.Anticheat != null)
+            {
+                return netObj.Anticheat.RpcAntiCheatCheck(this, source, sendOption, parentTag, innerReader, callId, sendTarget, out shouldWrite);
+            }
             shouldWrite = true;
-            var reader = MessageReader.Get(innerReader);
-            var rpcCall = (RpcCalls)callId;
-            var isOwner = netObj.OwnerId == source.ClientId;
-            var isHost = Host == source;
-            if (sendOption == SendOption.None && rpcCall != RpcCalls.PlayAnimation) return true;
-            if (netObj as PlayerControl != null)
-            {
-                var obj = netObj as PlayerControl;
-                //non host
-                if (rpcCall == RpcCalls.PlayAnimation)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    try
-                    {
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.CompleteTask)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    try
-                    {
-                        reader.ReadPackedUInt32();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-
-                if (rpcCall == RpcCalls.Exiled)
-                {
-                    return true;
-                }
-                if (rpcCall == RpcCalls.CheckName)
-                {
-                    if (!isOwner) return true;
-                    if (parentTag == 5) return true;
-                    try
-                    {
-                        var name = reader.ReadString();
-                        if (name != source.PlayerName) return true;
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.CheckColor)
-                {
-                    if (!isOwner) return true;
-                    if (parentTag == 5) return true;
-                    var colorId = reader.ReadByte();
-                    if (colorId < 0 || colorId > 17) return true;
-                }
-                if (rpcCall == RpcCalls.ReportDeadBody)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    var deadPlayerId = reader.ReadByte();
-                    var deadData = AllPlayers.FirstOrDefault(x => x.ClientId == source.ClientId)!;
-                    if (deadData != null)
-                    {
-                        if (!deadData.IsDead) return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SendChat)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        var msg = reader.ReadString();
-                        if (msg.Length >= 120) return true;
-                        if (msg.Contains("[") || msg.Contains("]") || msg.Contains("<") || msg.Contains(">")) return true;
-                    }
-                    catch (Exception ex)
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetScanner)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    try
-                    {
-                        reader.ReadBoolean();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SendQuickChat)
-                {
-                    if (!isOwner) return true;
-                }
-                if (rpcCall == RpcCalls.SetLevel)
-                {
-                    if (!isOwner) return true;
-                }
-                if (rpcCall == RpcCalls.SetHatStr)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadString();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetSkinStr)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadString();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetPetStr)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadString();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetVisorStr)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadString();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetNamePlateStr)
-                {
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadString();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.CheckMurder)
-                {
-                    if (!isOwner) return true;
-                    if (reader.Position == reader.Length) return true;
-                    if (gameState != GameStates.Started) return true;
-                    shouldWrite = false;
-                    var targetId = reader.ReadPackedUInt32();
-                    var target = (allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
-                    var murderResult = MurderResultFlags.Succeeded;
-                    if (!obj.Data.IsImpostor || obj.Data.IsDead || target.Data.IsDead)
-                        murderResult = MurderResultFlags.FailedError;
-                    if (target.IsProtected)
-                        murderResult = MurderResultFlags.FailedProtected;
-                    if (murderResult == MurderResultFlags.Succeeded || murderResult == MurderResultFlags.FailedProtected)
-                        source.PlayerProgress.AttemptKillsInGame++;
-                    if (murderResult == MurderResultFlags.Succeeded)
-                    {
-                        target.Data.IsDead = true;
-                        if (GameOptions.GameMode == GameModes.Normal || GameOptions.GameMode == GameModes.NormalFools)
-                        {
-                            var gameOptions = (GameOptions as NormalGameOptionsV12)!;
-                            obj.SetKillCooldown(gameOptions.KillCooldown);
-                        }
-                        if (GameOptions.GameMode == GameModes.HideNSeek || GameOptions.GameMode == GameModes.SeekFools)
-                        {
-                            var gameOptions = GameOptions as HideNSeekGameOptionsV12;
-                            obj.SetKillCooldown(1f);
-                        }
-                    }
-                    var w = MessageWriter.Get(SendOption.Reliable);
-                    w.StartMessage(5);
-                    w.Write(GameId);
-                    w.StartMessage(2);
-                    w.WritePacked(obj.NetId);
-                    w.Write((byte)RpcCalls.MurderPlayer);
-                    w.WritePacked(targetId);
-                    w.Write((byte)murderResult);
-                    w.EndMessage();
-                    w.EndMessage();
-                    Broadcast(w);
-                    w.Recycle();
-                }
-                if (rpcCall == RpcCalls.CheckProtect)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                }
-                if (rpcCall == RpcCalls.CheckShapeshift)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                }
-
-                if (rpcCall == RpcCalls.CheckZipline)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    try
-                    {
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.CheckSpore)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    if (GameOptions.MapId != (byte)MapTypes.Fungle) return true;
-                    try
-                    {
-                        reader.ReadPackedInt32();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                //host only
-
-                if (rpcCall == RpcCalls.SyncSettings)
-                {
-                    if (!isHost) return true;
-                    var gameOptions = GameOptionsFactory.FromNetworkMessageWithSize(reader);
-                    if (gameOptions.GameMode == GameModes.HideNSeek || gameOptions.GameMode == GameModes.SeekFools)
-                    {
-                        var hnsOptions = (gameOptions as HideNSeekGameOptionsV12)!;
-                        if (hnsOptions.PlayerSpeedMod <= 0) return true;
-                    }
-                    if (gameOptions.GameMode == GameModes.Normal || gameOptions.GameMode == GameModes.NormalFools)
-                    {
-                        var normalOptions = (gameOptions as NormalGameOptionsV12)!;
-                        if (normalOptions.PlayerSpeedMod <= 0) return true;
-                    }
-                    GameOptions = gameOptions;
-                }
-                if (rpcCall == RpcCalls.SetInfected)
-                {
-                    if (!isHost) return true;
-                }
-                if (rpcCall == RpcCalls.SetName)
-                {
-                    if (!isHost) return true;
-                    if (reader.Position == reader.Length) return true;
-                    shouldWrite = false;
-                    var npi = AllPlayers.FirstOrDefault(x => x.ClientId == obj.OwnerId)!;
-                    npi.DefaultOutfit.PlayerName = npi.PlayerName;
-                    var w = MessageWriter.Get(SendOption.Reliable);
-                    w.StartMessage(5);
-                    w.Write(GameId);
-                    w.StartMessage(2);
-                    w.WritePacked(obj.NetId);
-                    w.Write((byte)RpcCalls.SetName);
-                    w.Write(0);
-                    w.Write(npi.PlayerName);
-                    w.EndMessage();
-                    w.EndMessage();
-                    Broadcast(w);
-                    w.Recycle();
-                }
-                if (rpcCall == RpcCalls.SetColor)
-                {
-                    if (!isHost) return true;
-                    reader.ReadUInt32();
-                    var colorId = reader.ReadByte();
-                }
-                if (rpcCall == RpcCalls.MurderPlayer)
-                {
-                    if (!isHost) return true;
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                }
-                if (rpcCall == RpcCalls.StartMeeting)
-                {
-                    if (!isHost) return true;
-                    if (reader.Position == reader.Length) return true;
-                }
-                if (rpcCall == RpcCalls.SendChatNote)
-                {
-                    if (!isHost) return true;
-                    try
-                    {
-                        reader.ReadByte();
-                        reader.ReadByte();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetStartCounter)
-                {
-                    try
-                    {
-                        reader.ReadPackedInt32();
-                        var secs = reader.ReadSByte();
-                        if (secs != 1)
-                        {
-                            if (!isHost) return true;
-                        }
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.SetRole)
-                {
-                    if (!isHost) return true;
-                    try
-                    {
-                        reader.ReadUInt16();
-                        reader.ReadBoolean();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.ProtectPlayer)
-                {
-                    if (!isHost) return true;
-                    if (gameState != GameStates.Started) return true;
-                    var targetId = reader.ReadPackedUInt32();
-                    var target = (allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
-                    target.IsProtected = true;
-                    try
-                    {
-                        target.Data.Role.SetCooldown((GameOptions as NormalGameOptionsV12)!.roleOptions.GetRoleOption<GuardianAngelRoleOptionsV12>().GuardianAngelCooldown);
-                    }
-                    catch { }
-                }
-                if (rpcCall == RpcCalls.TriggerSpores)
-                {
-                    if (!isHost) return true;
-                }
-                if (rpcCall == RpcCalls.Shapeshift)
-                {
-                    if (!isHost) return true;
-                    if (gameState != GameStates.Started) return true;
-                }
-                //server authority checks
-                if (rpcCall == RpcCalls.CheckVanish)
-                {
-                    shouldWrite = false;
-                    if (!isOwner) return true;
-                    try
-                    {
-                        reader.ReadSingle();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                    if (obj.Data.RoleType != RoleTypes.Phantom) return true;
-                    if (obj.cooldowns.Vanish) return true;
-                    var phantomRole = (obj.Data.Role as PhantomRole)!;
-                    if (phantomRole.IsInvisible) return true;
-                    phantomRole.IsInvisible = true;
-                    var w = MessageWriter.Get(SendOption.Reliable);
-                    w.StartMessage(5);
-                    w.Write(GameId);
-                    w.StartMessage(2);
-                    w.WritePacked(obj.NetId);
-                    w.Write((byte)RpcCalls.StartVanish);
-                    w.EndMessage();
-                    w.EndMessage();
-                    Broadcast(w);
-                    w.Recycle();
-                }
-                if (rpcCall == RpcCalls.CheckAppear)
-                {
-                    shouldWrite = false;
-                    if (!isOwner) return true;
-
-                    if (obj.Data.RoleType != RoleTypes.Phantom) return true;
-                    var phantomRole = obj.Data.Role as PhantomRole;
-                    if (!phantomRole.IsInvisible) return true;
-                    phantomRole.IsInvisible = false;
-                    float cooldown = 1f;
-                    {
-                        if (GameOptions.GameMode == GameModes.Normal || GameOptions.GameMode == GameModes.NormalFools)
-                        {
-                            cooldown = (GameOptions as NormalGameOptionsV12).roleOptions.GetRoleOption<PhantomRoleOptionsV12>().PhantomCooldown; //((GameOptions as NormalGameOptionsV12)!.roleOptions.roles[RoleTypes.Phantom].RoleOptions as PhantomRoleOptionsV12)!.PhantomCooldown;
-                        }
-                    }
-                    phantomRole.SetCooldown(cooldown); // phantom cooldown here
-                    try
-                    {
-                        var animate = reader.ReadBoolean();
-                        var w = MessageWriter.Get(SendOption.Reliable);
-                        w.StartMessage(5);
-                        w.Write(GameId);
-                        w.StartMessage(2);
-                        w.WritePacked(obj.NetId);
-                        w.Write((byte)RpcCalls.StartAppear);
-                        w.Write(animate);
-                        w.EndMessage();
-                        w.EndMessage();
-                        Broadcast(w);
-                        w.Recycle();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-
-                // server authority only
-                if (rpcCall == RpcCalls.UseZipline || rpcCall == RpcCalls.StartVanish || rpcCall == RpcCalls.StartAppear)
-                {
-                    return true;
-                }
-            }
-            else if (netObj as PlayerPhysics != null)
-            {
-                var obj = netObj as PlayerPhysics;
-                if (rpcCall == RpcCalls.EnterVent || rpcCall == RpcCalls.ExitVent)
-                {
-                    if (!isOwner) return true;
-                    if (gameState != GameStates.Started) return true;
-                    try
-                    {
-                        reader.ReadPackedInt32();
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.Pet || rpcCall == RpcCalls.CancelPet)
-                {
-                    if (!isOwner) return true;
-                }
-            }
-            else if (netObj as CustomNetworkTransform != null)
-            {
-                var obj = netObj as CustomNetworkTransform;
-                if (rpcCall == RpcCalls.SnapTo)
-                {
-                    if (!isOwner) return true;
-                }
-            }
-            else if (netObj as VoteBanSystem != null)
-            {
-                var obj = netObj as VoteBanSystem;
-                if (rpcCall == RpcCalls.AddVote)
-                {
-                    if (reader.Position == reader.Length) return true;
-                    var srcId = reader.ReadInt32();
-                    if (srcId != source.ClientId) return true;
-                }
-            }
-            else if (netObj as NetworkedPlayerInfo != null)
-            {
-                var obj = netObj as NetworkedPlayerInfo;
-                if (rpcCall == RpcCalls.SetTasks)
-                {
-                    if (!isHost) return true;
-                }
-            }
-            else if (netObj as LobbyBehaviour != null)
-            {
-                var obj = netObj as LobbyBehaviour;
-                if (rpcCall == RpcCalls.LobbyTimeExpiring)
-                {
-                    return true;
-                }
-                if (rpcCall == RpcCalls.ExtendLobbyTimer)
-                {
-                    shouldWrite = false;
-                    var w = MessageWriter.Get(SendOption.Reliable);
-                    w.StartMessage(6);
-                    w.Write(GameId);
-                    w.StartMessage(2);
-                    w.WritePacked(obj.NetId);
-                    w.Write((byte)RpcCalls.ExtendLobbyTimer);
-                    w.WritePacked(0);
-                    w.Write(false);
-                    w.Write((byte)ExtensionFailureReasons.OutOfExtensionThreshold);
-                    w.EndMessage();
-                    w.EndMessage();
-                    Broadcast(w, source);
-                    w.Recycle();
-                }
-            }
-            else if (netObj as MeetingHud != null)
-            {
-                var obj = netObj as MeetingHud;
-                if (rpcCall == RpcCalls.CastVote || rpcCall == RpcCalls.QueueOverruleVotes)
-                {
-                    try
-                    {
-                        var srcPlayerId = reader.ReadByte();
-                        var srcPlayerInfo = AllPlayers.FirstOrDefault(x => x.ClientId == source.ClientId)!;
-                        if (srcPlayerInfo != null)
-                        {
-                            if (srcPlayerId != srcPlayerInfo.PlayerId)
-                            {
-                                return true;
-                            }
-                        }
-                        var plrVoteArea = obj.playerStates.FirstOrDefault(x => x.PlayerId == srcPlayerId);
-                        if (plrVoteArea != null)
-                        {
-                            if (plrVoteArea.DidVote)
-                            {
-                                return true;
-                            }
-                        }
-                        if (rpcCall == RpcCalls.QueueOverruleVotes)
-                        {
-                            var targetPlrId = reader.ReadByte();
-                            if (targetPlrId == srcPlayerId) return true;
-                            var overruleNonce = reader.ReadUInt16();
-                            var judgeRole = (srcPlayerInfo.Role as JudgeRole)!;
-                            if (overruleNonce <= judgeRole.OverruleNonce) return true;
-                            judgeRole.OverruleNonce = overruleNonce;
-                            shouldWrite = false;
-                            var w = MessageWriter.Get(SendOption.Reliable);
-                            w.StartMessage(5);
-                            w.Write(GameId);
-                            w.StartMessage(2);
-                            w.WritePacked(obj.NetId);
-                            w.Write((byte)RpcCalls.QueueOverruleVotes);
-                            w.Write(srcPlayerId);
-                            w.Write(targetPlrId);
-                            w.Write(overruleNonce);
-                            w.EndMessage();
-                            w.EndMessage();
-                            Broadcast(w);
-                            w.Recycle();
-                        }
-                    }
-                    catch
-                    {
-                        return true;
-                    }
-                }
-                if (rpcCall == RpcCalls.ClearVote || rpcCall == RpcCalls.VotingComplete || rpcCall == RpcCalls.CloseMeeting)
-                {
-                    if (!isHost) return true;
-                }
-            }
             return false;
         }
         public int GetMaxMessagePackingLimit(Player player)
@@ -1107,8 +532,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new SkeldShipStatus();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1122,8 +548,10 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new MeetingHud();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1137,8 +565,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new LobbyBehaviour();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1152,22 +581,35 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new PlayerControl();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
-                                obj.MyPhysics.NetId = innerReader.ReadPackedUInt32();
+                                netId = innerReader.ReadPackedUInt32();
+                                obj.MyPhysics.NetId = netId;
                                 obj.MyPhysics.OwnerId = ownerId;
                                 obj.MyPhysics.Deserialize(innerReader.ReadMessage(), true);
-                                obj.NetTransform.NetId = innerReader.ReadPackedUInt32();
+                                netId = innerReader.ReadPackedUInt32();
+                                obj.NetTransform.NetId = netId;
                                 obj.NetTransform.OwnerId = ownerId;
                                 obj.NetTransform.Deserialize(innerReader.ReadMessage(), true);
 
                                 obj.Data = AllPlayers.FirstOrDefault(x => x.ClientId == ownerId)!;
                                 obj.PlayerId = obj.Data.PlayerId;
 
-                                Clients.FirstOrDefault(x => x.ClientId == ownerId)!.Character = obj;
-                                allObjects.AddRange([obj, obj.NetTransform, obj.MyPhysics]);
+                                var plr = Clients.FirstOrDefault(x => x.ClientId == ownerId)!;
+                                plr.Character = obj;
+                                allObjects.AddRange([obj, obj.MyPhysics, obj.NetTransform]);
+                                DelayedTask.Do(15f, () =>
+                                {
+                                    var anticheat = (obj.Anticheat as PlayerControlAnticheat)!;
+                                    if (!(anticheat.HasSentSetColor || anticheat.HasSentSetName || anticheat.HasSentSetHatStr || anticheat.HasSentSetSkinStr || anticheat.HasSentSetVisorStr || anticheat.HasSentSetPetStr || anticheat.HasSentSetNamePlateStr))
+                                    {
+                                        InnerNetServer.Instance.DisconnectPlayer(plr, DisconnectReason.Hacking);
+                                    }
+                                });
                             }
                             else if (spawnId == 5U)
                             {
@@ -1178,8 +620,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new MiraShipStatus();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1193,8 +636,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new PolusShipStatus();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1208,8 +652,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new AirshipStatus();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1223,8 +668,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new NullNetObject(); // who cares tbh i'll do ts later
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1238,8 +684,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new VoteBanSystem();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1260,8 +707,9 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
+                                var netId = innerReader.ReadPackedUInt32();
                                 var obj = new FungleShipStatus();
-                                obj.NetId = innerReader.ReadPackedUInt32();
+                                obj.NetId = netId;
                                 obj.OwnerId = ownerId;
                                 obj.Deserialize(innerReader.ReadMessage(), true);
                                 allObjects.Add(obj);
@@ -1270,8 +718,9 @@ public class InnerNetServer
                             {
                                 for (int i = 0; i < length; i++)
                                 {
+                                    var netId = innerReader.ReadPackedUInt32();
                                     var obj = new NullNetObject();
-                                    obj.NetId = innerReader.ReadPackedUInt32();
+                                    obj.NetId = netId;
                                     obj.OwnerId = ownerId;
                                     obj.Deserialize(innerReader.ReadMessage(), true);
                                     allObjects.Add(obj);
@@ -1375,7 +824,7 @@ public class InnerNetServer
                     {
                         try
                         {
-                            if (gameState != GameStates.Started)
+                            if (GameState != GameStates.Started)
                             {
                                 KickPlayer(player, true, DisconnectReason.Hacking);
                                 shouldWrite = false;
@@ -1462,7 +911,7 @@ public class InnerNetServer
                 return id;
             }
         }
-        public GameStates gameState = GameStates.NotStarted;
+        public GameStates GameState = GameStates.NotStarted;
         public List<Player> Clients = new();
         public List<InnerNetObject> allObjects = new();
         public List<NetworkedPlayerInfo> AllPlayers = new();
@@ -1586,7 +1035,7 @@ public class InnerNetServer
                         game.finalExpireTimer = null;
                     }
                     game.StartedTime = DateTime.Now;
-                    game.gameState = GameStates.Started;
+                    game.GameState = GameStates.Started;
                     var w = MessageWriter.Get(SendOption.Reliable);
                     w.StartMessage(2);
                     w.Write(gameId);
@@ -1612,7 +1061,7 @@ public class InnerNetServer
                     var targetId = reader.ReadPackedInt32();
                     var target = game.Clients.FirstOrDefault(x => x.ClientId == targetId)!;
                     var reason = (DisconnectReason)reader.ReadByte();
-                    if (game.gameState != GameStates.Started)
+                    if (game.GameState != GameStates.Started)
                     {
                         if (reason == DisconnectReason.Error)
                         {
@@ -1706,7 +1155,7 @@ public class InnerNetServer
                     {
                         continue;
                     }
-                    if (game.gameState != GameStates.Started) continue;
+                    if (game.GameState != GameStates.Started) continue;
                     if (game.allObjects.FirstOrDefault(x => (x as ShipStatus) != null) == null)
                     {
                         continue;

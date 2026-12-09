@@ -11,24 +11,21 @@ using System.Drawing;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using static Impostor.Api.Net.Inner.Objects.IInnerMeetingHud;
+using static InnerNetServer;
 public abstract class InnerNetObject
 {
-    public InnerNetObject(uint spawnId)
-    {
-        SpawnId = spawnId;
-    }
     public abstract void Deserialize(MessageReader reader, bool initialState);
     public abstract void Serialize(MessageWriter writer, bool initialState);
     public abstract void HandleRpc(byte callId, MessageReader reader);
     public uint SpawnId;
     public int OwnerId;
     public uint NetId;
+    public NetObjectAnticheat Anticheat;
 }
 public class NullNetObject : InnerNetObject
 {
-    public NullNetObject() : base(uint.MaxValue)
-    {   
+    public NullNetObject()
+    {
     }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
@@ -39,11 +36,13 @@ public class NullNetObject : InnerNetObject
     public override void HandleRpc(byte callId, MessageReader reader)
     {
     }
+    public new uint SpawnId = uint.MaxValue;
 }
 public class LobbyBehaviour : InnerNetObject
 {
-    public LobbyBehaviour() : base(2)
+    public LobbyBehaviour()
     {
+        Anticheat = new LobbyBehaviourAnticheat(this);
     }
     public override void Serialize(MessageWriter writer, bool initialState)
     {
@@ -54,13 +53,15 @@ public class LobbyBehaviour : InnerNetObject
     public override void HandleRpc(byte callId, MessageReader reader)
     {
     }
+    public new uint SpawnId = 2;
 }
 public class PlayerControl : InnerNetObject
 {
-    public PlayerControl() : base(4) 
+    public PlayerControl()
     {
         MyPhysics = new();
         NetTransform = new(this);
+        Anticheat = new PlayerControlAnticheat(this);
     }
     public override void Serialize(MessageWriter writer, bool initialState)
     {
@@ -133,7 +134,6 @@ public class PlayerControl : InnerNetObject
                 var role = new GuardianAngelRole(this);
                 Data.Role = role;
             }
-            Console.WriteLine((RoleTypes)roleType);
         }
     }
     public void SetKillCooldown(float cooldown)
@@ -154,11 +154,13 @@ public class PlayerControl : InnerNetObject
     public NetworkedPlayerInfo Data;
     public PlayerPhysics MyPhysics;
     public CustomNetworkTransform NetTransform;
+    public new uint SpawnId = 4;
 }
 public class NetworkedPlayerInfo : InnerNetObject
 {
-    public NetworkedPlayerInfo() : base(11)
+    public NetworkedPlayerInfo()
     {
+        Anticheat = new NetworkedPlayerInfoAnticheat(this);
     }
     public class PlayerOutfit
     {
@@ -216,7 +218,7 @@ public class NetworkedPlayerInfo : InnerNetObject
             NamePlateSequenceId = reader.ReadByte();
         }
 
-        public int ColorId = -1;
+        public int ColorId = 0;
 
         public string HatId = "missing";
 
@@ -340,24 +342,19 @@ public class NetworkedPlayerInfo : InnerNetObject
         }
     }
     public uint PlayerLevel = uint.MaxValue;
-
     public bool Disconnected;
-
     public RoleBehaviour Role;
     public RoleTypes RoleType;
-
-
     public bool IsDead;
-
     public bool WasEjected;
-
     private PlayerControl _object;
+    public new uint SpawnId = 11;
 }
 public class PlayerPhysics : InnerNetObject
 {
-    public PlayerPhysics() : base(4)
+    public PlayerPhysics()
     {
-
+        Anticheat = new PlayerPhysicsAnticheat(this);
     }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
@@ -371,12 +368,14 @@ public class PlayerPhysics : InnerNetObject
     {
         
     }
+    public new uint SpawnId = 4;
 }
 public class CustomNetworkTransform : InnerNetObject
 {
-    public CustomNetworkTransform(PlayerControl pc) : base(4)
+    public CustomNetworkTransform(PlayerControl pc)
     {
         myPlayer = pc;
+        Anticheat = new CustomNetworkTransformAnticheat(this);
     }
     public override void HandleRpc(byte callId, MessageReader reader)
     {
@@ -463,10 +462,14 @@ public class CustomNetworkTransform : InnerNetObject
     private Vector2 lastPosSent;
 
     Vector2 position = new();
+    public new uint SpawnId = 4;
 }
 public class MeetingHud : InnerNetObject
 {
-    public MeetingHud() : base(1) { }
+    public MeetingHud()
+    {
+        Anticheat = new MeetingHudAnticheat(this);
+    }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
         int num = reader.ReadPackedInt32();
@@ -514,11 +517,13 @@ public class MeetingHud : InnerNetObject
         public bool DidVote = false;
     }
     public PlayerVoteArea[] playerStates = new PlayerVoteArea[0];
+    public new uint SpawnId = 1;
 }
 public class VoteBanSystem : InnerNetObject
 {
-    public VoteBanSystem() : base(12)
+    public VoteBanSystem()
     {
+        Anticheat = new VoteBanSystemAnticheat(this);
     }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
@@ -532,10 +537,11 @@ public class VoteBanSystem : InnerNetObject
     {
         
     }
+    public new uint SpawnId = 12;
 }
 public class ShipStatus : InnerNetObject
 {
-    public ShipStatus() : base(0) { }
+    public ShipStatus() { }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
     }
@@ -545,6 +551,7 @@ public class ShipStatus : InnerNetObject
     public override void Serialize(MessageWriter writer, bool initialState)
     {
     }
+    public new uint SpawnId = 0;
 }
 public class SkeldShipStatus : ShipStatus
 {
@@ -583,7 +590,7 @@ public class FungleShipStatus : ShipStatus
 }
 public class GameManager : InnerNetObject
 {
-    public GameManager() : base(10)
+    public GameManager()
     {
     }
     public override void HandleRpc(byte rpcCall, MessageReader reader)
@@ -595,6 +602,7 @@ public class GameManager : InnerNetObject
     public override void Deserialize(MessageReader reader, bool initialState)
     {
     }
+    public new uint SpawnId = 10;
 }
 public class HnSGameManager : GameManager
 {
@@ -609,4 +617,712 @@ public class NormalGameManager : GameManager
     {
 
     }
+}
+public abstract class NetObjectAnticheat
+{
+    public abstract bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite);
+}
+public class PlayerControlAnticheat : NetObjectAnticheat
+{
+    public PlayerControlAnticheat(PlayerControl obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        if (rpcCall == RpcCalls.PlayAnimation)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            try
+            {
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.CompleteTask)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            try
+            {
+                reader.ReadPackedUInt32();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        if (rpcCall == RpcCalls.Exiled)
+        {
+            return true;
+        }
+        if (rpcCall == RpcCalls.CheckName)
+        {
+            if (!isOwner) return true;
+            if (parentTag == 5) return true;
+            try
+            {
+                var name = reader.ReadString();
+                if (name != source.PlayerName) return true;
+            }
+            catch
+            {
+                return true;
+            }
+            if (!isHost)
+            {
+                HasSentSetName = true;
+            }
+        }
+        if (rpcCall == RpcCalls.CheckColor)
+        {
+            if (!isOwner) return true;
+            if (parentTag == 5) return true;
+            var colorId = reader.ReadByte();
+            if (colorId < 0 || colorId > 17) return true;
+            if (!isHost)
+            {
+                HasSentSetColor = true;
+            }
+        }
+        if (rpcCall == RpcCalls.SetName)
+        {
+            HasSentSetName = true;
+        }
+        if (rpcCall == RpcCalls.SetColor)
+        {
+            HasSentSetColor = true;
+        }
+        if (rpcCall == RpcCalls.ReportDeadBody)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            var deadPlayerId = reader.ReadByte();
+            var deadData = game.AllPlayers.FirstOrDefault(x => x.ClientId == source.ClientId)!;
+            if (deadData != null)
+            {
+                if (!deadData.IsDead) return true;
+            }
+        }
+        if (rpcCall == RpcCalls.SendChat)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                var msg = reader.ReadString();
+                if (msg.Length >= 120) return true;
+                if (msg.Contains("[") || msg.Contains("]") || msg.Contains("<") || msg.Contains(">")) return true;
+            }
+            catch (Exception ex)
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.SetScanner)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            try
+            {
+                reader.ReadBoolean();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.SendQuickChat)
+        {
+            if (!isOwner) return true;
+        }
+        if (rpcCall == RpcCalls.SetLevel)
+        {
+            if (!isOwner) return true;
+            HasSentSetLevel = true;
+        }
+        if (rpcCall == RpcCalls.SetHatStr)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadString();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+            HasSentSetHatStr = true;
+        }
+        if (rpcCall == RpcCalls.SetSkinStr)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadString();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+            HasSentSetSkinStr = true;
+        }
+        if (rpcCall == RpcCalls.SetPetStr)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadString();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+            HasSentSetPetStr = true;
+        }
+        if (rpcCall == RpcCalls.SetVisorStr)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadString();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+            HasSentSetVisorStr = true;
+        }
+        if (rpcCall == RpcCalls.SetNamePlateStr)
+        {
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadString();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+            HasSentSetNamePlateStr = true;
+        }
+        if (rpcCall == RpcCalls.CheckMurder)
+        {
+            if (!isOwner) return true;
+            if (reader.Position == reader.Length) return true;
+            if (game.GameState != GameStates.Started) return true;
+            shouldWrite = false;
+            var targetId = reader.ReadPackedUInt32();
+            var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
+            var murderResult = MurderResultFlags.Succeeded;
+            if (!_object.Data.IsImpostor || _object.Data.IsDead || target.Data.IsDead)
+                murderResult = MurderResultFlags.FailedError;
+            if (target.IsProtected)
+                murderResult = MurderResultFlags.FailedProtected;
+            if (murderResult == MurderResultFlags.Succeeded || murderResult == MurderResultFlags.FailedProtected)
+                source.PlayerProgress.AttemptKillsInGame++;
+            if (murderResult == MurderResultFlags.Succeeded)
+            {
+                target.Data.IsDead = true;
+                if (game.GameOptions.GameMode == GameModes.Normal || game.GameOptions.GameMode == GameModes.NormalFools)
+                {
+                    var gameOptions = (game.GameOptions as NormalGameOptionsV12)!;
+                    _object.SetKillCooldown(gameOptions.KillCooldown);
+                }
+                if (game.GameOptions.GameMode == GameModes.HideNSeek || game.GameOptions.GameMode == GameModes.SeekFools)
+                {
+                    var gameOptions = game.GameOptions as HideNSeekGameOptionsV12;
+                    _object.SetKillCooldown(1f);
+                }
+            }
+            var w = MessageWriter.Get(SendOption.Reliable);
+            w.StartMessage(5);
+            w.Write(game.GameId);
+            w.StartMessage(2);
+            w.WritePacked(_object.NetId);
+            w.Write((byte)RpcCalls.MurderPlayer);
+            w.WritePacked(targetId);
+            w.Write((byte)murderResult);
+            w.EndMessage();
+            w.EndMessage();
+            game.Broadcast(w);
+            w.Recycle();
+        }
+        if (rpcCall == RpcCalls.CheckProtect)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+        }
+        if (rpcCall == RpcCalls.CheckShapeshift)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+        }
+
+        if (rpcCall == RpcCalls.CheckZipline)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            try
+            {
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.CheckSpore)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            if (game.GameOptions.MapId != (byte)MapTypes.Fungle) return true;
+            try
+            {
+                reader.ReadPackedInt32();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        //host only
+
+        if (rpcCall == RpcCalls.SyncSettings)
+        {
+            if (!isHost) return true;
+            var gameOptions = GameOptionsFactory.FromNetworkMessageWithSize(reader);
+            if (gameOptions.GameMode == GameModes.HideNSeek || gameOptions.GameMode == GameModes.SeekFools)
+            {
+                var hnsOptions = (gameOptions as HideNSeekGameOptionsV12)!;
+                if (hnsOptions.PlayerSpeedMod <= 0) return true;
+            }
+            if (gameOptions.GameMode == GameModes.Normal || gameOptions.GameMode == GameModes.NormalFools)
+            {
+                var normalOptions = (gameOptions as NormalGameOptionsV12)!;
+                if (normalOptions.PlayerSpeedMod <= 0) return true;
+            }
+            game.GameOptions = gameOptions;
+        }
+        if (rpcCall == RpcCalls.SetInfected)
+        {
+            if (!isHost) return true;
+        }
+        if (rpcCall == RpcCalls.SetName)
+        {
+            if (!isHost) return true;
+            if (reader.Position == reader.Length) return true;
+            shouldWrite = false;
+            var npi = game.AllPlayers.FirstOrDefault(x => x.ClientId == _object.OwnerId)!;
+            npi.DefaultOutfit.PlayerName = npi.PlayerName;
+            var w = MessageWriter.Get(SendOption.Reliable);
+            w.StartMessage(5);
+            w.Write(game.GameId);
+            w.StartMessage(2);
+            w.WritePacked(_object.NetId);
+            w.Write((byte)RpcCalls.SetName);
+            w.Write(0);
+            w.Write(npi.PlayerName);
+            w.EndMessage();
+            w.EndMessage();
+            game.Broadcast(w);
+            w.Recycle();
+        }
+        if (rpcCall == RpcCalls.SetColor)
+        {
+            if (!isHost) return true;
+            reader.ReadUInt32();
+            var colorId = reader.ReadByte();
+        }
+        if (rpcCall == RpcCalls.MurderPlayer)
+        {
+            if (!isHost) return true;
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+        }
+        if (rpcCall == RpcCalls.StartMeeting)
+        {
+            if (!isHost) return true;
+            if (reader.Position == reader.Length) return true;
+        }
+        if (rpcCall == RpcCalls.SendChatNote)
+        {
+            if (!isHost) return true;
+            try
+            {
+                reader.ReadByte();
+                reader.ReadByte();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.SetStartCounter)
+        {
+            try
+            {
+                reader.ReadPackedInt32();
+                var secs = reader.ReadSByte();
+                if (secs != 1)
+                {
+                    if (!isHost) return true;
+                }
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.SetRole)
+        {
+            if (!isHost) return true;
+            try
+            {
+                reader.ReadUInt16();
+                reader.ReadBoolean();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.ProtectPlayer)
+        {
+            if (!isHost) return true;
+            if (game.GameState != GameStates.Started) return true;
+            var targetId = reader.ReadPackedUInt32();
+            var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
+            target.IsProtected = true;
+            try
+            {
+                target.Data.Role.SetCooldown((game.GameOptions as NormalGameOptionsV12)!.roleOptions.GetRoleOption<GuardianAngelRoleOptionsV12>().GuardianAngelCooldown);
+            }
+            catch { }
+        }
+        if (rpcCall == RpcCalls.TriggerSpores)
+        {
+            if (!isHost) return true;
+        }
+        if (rpcCall == RpcCalls.Shapeshift)
+        {
+            if (!isHost) return true;
+            if (game.GameState != GameStates.Started) return true;
+        }
+        //server authority checks
+        if (rpcCall == RpcCalls.CheckVanish)
+        {
+            shouldWrite = false;
+            if (!isOwner) return true;
+            try
+            {
+                reader.ReadSingle();
+            }
+            catch
+            {
+                return true;
+            }
+            if (_object.Data.RoleType != RoleTypes.Phantom) return true;
+            if (_object.cooldowns.Vanish) return true;
+            var phantomRole = (_object.Data.Role as PhantomRole)!;
+            if (phantomRole.IsInvisible) return true;
+            phantomRole.IsInvisible = true;
+            var w = MessageWriter.Get(SendOption.Reliable);
+            w.StartMessage(5);
+            w.Write(game.GameId);
+            w.StartMessage(2);
+            w.WritePacked(_object.NetId);
+            w.Write((byte)RpcCalls.StartVanish);
+            w.EndMessage();
+            w.EndMessage();
+            game.Broadcast(w);
+            w.Recycle();
+        }
+        if (rpcCall == RpcCalls.CheckAppear)
+        {
+            shouldWrite = false;
+            if (!isOwner) return true;
+
+            if (_object.Data.RoleType != RoleTypes.Phantom) return true;
+            var phantomRole = _object.Data.Role as PhantomRole;
+            if (!phantomRole.IsInvisible) return true;
+            phantomRole.IsInvisible = false;
+            float cooldown = 1f;
+            {
+                if (game.GameOptions.GameMode == GameModes.Normal || game.GameOptions.GameMode == GameModes.NormalFools)
+                {
+                    cooldown = (game.GameOptions as NormalGameOptionsV12).roleOptions.GetRoleOption<PhantomRoleOptionsV12>().PhantomCooldown; //((GameOptions as NormalGameOptionsV12)!.roleOptions.roles[RoleTypes.Phantom].RoleOptions as PhantomRoleOptionsV12)!.PhantomCooldown;
+                }
+            }
+            phantomRole.SetCooldown(cooldown); // phantom cooldown here
+            try
+            {
+                var animate = reader.ReadBoolean();
+                var w = MessageWriter.Get(SendOption.Reliable);
+                w.StartMessage(5);
+                w.Write(game.GameId);
+                w.StartMessage(2);
+                w.WritePacked(_object.NetId);
+                w.Write((byte)RpcCalls.StartAppear);
+                w.Write(animate);
+                w.EndMessage();
+                w.EndMessage();
+                game.Broadcast(w);
+                w.Recycle();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        // server authority only
+        if (rpcCall == RpcCalls.UseZipline || rpcCall == RpcCalls.StartVanish || rpcCall == RpcCalls.StartAppear)
+        {
+            return true;
+        }
+        return false;
+    }
+    public bool HasSentSetColor = false;
+    public bool HasSentSetName = false;
+    public bool HasSentSetLevel = false;
+    public bool HasSentSetHatStr = false;
+    public bool HasSentSetSkinStr = false;
+    public bool HasSentSetVisorStr = false;
+    public bool HasSentSetPetStr = false;
+    public bool HasSentSetNamePlateStr = false;
+    public PlayerControl _object;
+}
+public class PlayerPhysicsAnticheat : NetObjectAnticheat
+{
+    public PlayerPhysicsAnticheat(PlayerPhysics obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.EnterVent || rpcCall == RpcCalls.ExitVent)
+        {
+            if (!isOwner) return true;
+            if (game.GameState != GameStates.Started) return true;
+            try
+            {
+                reader.ReadPackedInt32();
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.Pet || rpcCall == RpcCalls.CancelPet)
+        {
+            if (!isOwner) return true;
+        }
+        if (rpcCall == RpcCalls.BootFromVent)
+        {
+            if (!isHost) return true;
+        }
+        return false;
+    }
+    public PlayerPhysics _object;
+}
+public class CustomNetworkTransformAnticheat : NetObjectAnticheat
+{
+    public CustomNetworkTransformAnticheat(CustomNetworkTransform obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.SnapTo)
+        {
+            if (!isOwner) return true;
+        }
+        return false;
+    }
+    public CustomNetworkTransform _object;
+}
+public class VoteBanSystemAnticheat : NetObjectAnticheat
+{
+    public VoteBanSystemAnticheat(VoteBanSystem obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.AddVote)
+        {
+            if (reader.Position == reader.Length) return true;
+            var srcId = reader.ReadInt32();
+            if (srcId != source.ClientId) return true;
+        }
+        return false;
+    }
+    public VoteBanSystem _object;
+}
+public class NetworkedPlayerInfoAnticheat : NetObjectAnticheat
+{
+    public NetworkedPlayerInfoAnticheat(NetworkedPlayerInfo obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.SetTasks)
+        {
+            if (!isHost) return true;
+        }
+        return false;
+    }
+    public NetworkedPlayerInfo _object;
+}
+public class LobbyBehaviourAnticheat : NetObjectAnticheat
+{
+    public LobbyBehaviourAnticheat(LobbyBehaviour obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.LobbyTimeExpiring)
+        {
+            return true;
+        }
+        if (rpcCall == RpcCalls.ExtendLobbyTimer)
+        {
+            shouldWrite = false;
+            var w = MessageWriter.Get(SendOption.Reliable);
+            w.StartMessage(6);
+            w.Write(game.GameId);
+            w.StartMessage(2);
+            w.WritePacked(obj.NetId);
+            w.Write((byte)RpcCalls.ExtendLobbyTimer);
+            w.WritePacked(0);
+            w.Write(false);
+            w.Write((byte)ExtensionFailureReasons.OutOfExtensionThreshold);
+            w.EndMessage();
+            w.EndMessage();
+            game.Broadcast(w, source);
+            w.Recycle();
+        }
+        return false;
+    }
+    public LobbyBehaviour _object;
+}
+public class MeetingHudAnticheat : NetObjectAnticheat
+{
+    public MeetingHudAnticheat(MeetingHud obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object as MeetingHud;
+        if (rpcCall == RpcCalls.CastVote || rpcCall == RpcCalls.QueueOverruleVotes)
+        {
+            try
+            {
+                var srcPlayerId = reader.ReadByte();
+                var srcPlayerInfo = game.AllPlayers.FirstOrDefault(x => x.ClientId == source.ClientId)!;
+                if (srcPlayerInfo != null)
+                {
+                    if (srcPlayerId != srcPlayerInfo.PlayerId)
+                    {
+                        return true;
+                    }
+                }
+                var plrVoteArea = obj.playerStates.FirstOrDefault(x => x.PlayerId == srcPlayerId);
+                if (plrVoteArea != null)
+                {
+                    if (plrVoteArea.DidVote)
+                    {
+                        return true;
+                    }
+                }
+                if (rpcCall == RpcCalls.QueueOverruleVotes)
+                {
+                    var targetPlrId = reader.ReadByte();
+                    if (targetPlrId == srcPlayerId) return true;
+                    var overruleNonce = reader.ReadUInt16();
+                    var judgeRole = (srcPlayerInfo.Role as JudgeRole)!;
+                    if (overruleNonce <= judgeRole.OverruleNonce) return true;
+                    judgeRole.OverruleNonce = overruleNonce;
+                    shouldWrite = false;
+                    var w = MessageWriter.Get(SendOption.Reliable);
+                    w.StartMessage(5);
+                    w.Write(game.GameId);
+                    w.StartMessage(2);
+                    w.WritePacked(obj.NetId);
+                    w.Write((byte)RpcCalls.QueueOverruleVotes);
+                    w.Write(srcPlayerId);
+                    w.Write(targetPlrId);
+                    w.Write(overruleNonce);
+                    w.EndMessage();
+                    w.EndMessage();
+                    game.Broadcast(w);
+                    w.Recycle();
+                }
+            }
+            catch
+            {
+                return true;
+            }
+        }
+        if (rpcCall == RpcCalls.ClearVote || rpcCall == RpcCalls.VotingComplete || rpcCall == RpcCalls.CloseMeeting)
+        {
+            if (!isHost) return true;
+        }
+        return false;
+    }
+    public MeetingHud _object;
 }

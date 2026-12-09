@@ -176,7 +176,7 @@ public static class HttpManager
                 }
                 try
                 {
-                    var gameList = InnerNetServer.Instance.games.FindAll(x => x.IsPublic && (gameMode == "classic" && x.GameOptions.GameMode == GameModes.Normal || x.GameOptions.GameMode == GameModes.NormalFools) || (gameMode == "hideNSeek" && x.GameOptions.GameMode == GameModes.HideNSeek || x.GameOptions.GameMode == GameModes.SeekFools));
+                    var gameList = InnerNetServer.Instance.games.FindAll(x => x.IsPublic && x.GameState == GameStates.NotStarted && (gameMode == "classic" && x.GameOptions.GameMode == GameModes.Normal || x.GameOptions.GameMode == GameModes.NormalFools) || (gameMode == "hideNSeek" && x.GameOptions.GameMode == GameModes.HideNSeek || x.GameOptions.GameMode == GameModes.SeekFools));
                     var gameListingList = new List<GameListing>();
                     foreach (var game in gameList)
                     {
