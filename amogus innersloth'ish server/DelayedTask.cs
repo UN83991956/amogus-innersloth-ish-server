@@ -13,6 +13,7 @@ public class DelayedTask : IDisposable
             await Task.Delay((int)(delay * 1000));
             if (_disposed) return;
             action();
+            Dispose();
         });
     }
     public static DelayedTask Do(float delay, Action action)
