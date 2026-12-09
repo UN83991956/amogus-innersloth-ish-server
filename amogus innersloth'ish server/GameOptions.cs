@@ -179,7 +179,6 @@ public static class GameOptionsFactory
         }
     }
 }
-// im a lazy fat fuck im not doing allat
 
 public interface IRoleOptions
 {
