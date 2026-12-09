@@ -79,6 +79,7 @@ public class InnerNetServer
         public void OnPlayerLeft(Player player, DisconnectReason reason)
         {
             if (!Clients.Contains(player)) return;
+            player.ClientId = -1;
             var npi = AllPlayers.FirstOrDefault(x => x.ClientId == player.ClientId);
             if (npi != null)
             {
@@ -143,10 +144,14 @@ public class InnerNetServer
                 InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.GameFull);
                 return;
             }
+            if (Clients.Contains(player))
+            {
+                InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.DuplicateConnectionDetected);
+                return;
+            }
             if (expireTimer == null)
             {
                 expireTimer = DelayedTask.Do(9f * 60f, () => {
-                    
                     var obj = allObjects.FirstOrDefault(x => x as LobbyBehaviour != null) as LobbyBehaviour;
                     var w = MessageWriter.Get(SendOption.Reliable);
                     w.StartMessage(5);
@@ -533,6 +538,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new SkeldShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -549,6 +555,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new MeetingHud();
 
                                 obj.NetId = netId;
@@ -566,6 +573,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new LobbyBehaviour();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -582,6 +590,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new PlayerControl();
 
                                 obj.NetId = netId;
@@ -621,6 +630,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new MiraShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -637,6 +647,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new PolusShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -653,6 +664,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new AirshipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -669,6 +681,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new NullNetObject(); // who cares tbh i'll do ts later
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -685,6 +698,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new VoteBanSystem();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -708,6 +722,7 @@ public class InnerNetServer
                                     break;
                                 }
                                 var netId = innerReader.ReadPackedUInt32();
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new FungleShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
@@ -719,6 +734,7 @@ public class InnerNetServer
                                 for (int i = 0; i < length; i++)
                                 {
                                     var netId = innerReader.ReadPackedUInt32();
+                                    if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                     var obj = new NullNetObject();
                                     obj.NetId = netId;
                                     obj.OwnerId = ownerId;
@@ -978,6 +994,7 @@ public class InnerNetServer
                 }
                 if (tag == 0)
                 {
+                    if (player.ClientId < 0) continue;
                     var newGameId = GameCodeParser.GenerateCode(6);
                     var w = MessageWriter.Get(SendOption.Reliable);
 
@@ -998,6 +1015,7 @@ public class InnerNetServer
                 }
                 if (tag == 1)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1011,6 +1029,7 @@ public class InnerNetServer
                 }
                 if (tag == 2)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1045,6 +1064,7 @@ public class InnerNetServer
                 }
                 if (tag == 4)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1089,6 +1109,7 @@ public class InnerNetServer
                 }
                 if (tag == 5 || tag == 6)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1138,11 +1159,13 @@ public class InnerNetServer
                 }
                 if (tag == 7)
                 {
+                    if (player.ClientId < 0) continue;
                     DisconnectPlayer(player, DisconnectReason.Hacking);
                     continue;
                 }
                 if (tag == 8)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1164,6 +1187,7 @@ public class InnerNetServer
                 }
                 if (tag == 10)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1189,6 +1213,7 @@ public class InnerNetServer
                 }
                 if (tag == 11)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1240,6 +1265,7 @@ public class InnerNetServer
                 }
                 if (tag == 17)
                 {
+                    if (player.ClientId < 0) continue;
                     var gameId = reader.ReadInt32();
 
                     var game = games.FirstOrDefault(g => g.GameId == gameId);
@@ -1253,7 +1279,7 @@ public class InnerNetServer
 
                     var reportReason = (ReportReasons)reader.ReadByte();
 
-                    Player target = allClients.FirstOrDefault(x => x.ClientId == targetId)!;
+                    Player target = game.recentClients.FirstOrDefault(x => x.ClientId == targetId)!;
                     var reportOutcome = ReportOutcome.Reported;
                     var reportedPlayerName = "";
                     if (target == null) reportOutcome = ReportOutcome.NotReportedNotFound;
@@ -1363,7 +1389,7 @@ public class InnerNetServer
         udpConnection.Disconnected += (object? _, DisconnectedEventArgs e) => this.ClientDisconnect(player, e);
         allClients.Add(player);
     }
-    void DisconnectPlayer(Player player, DisconnectReason reason, string customReason = "")
+    public void DisconnectPlayer(Player player, DisconnectReason reason, string customReason = "")
     {
         if (player.currentGame != null)
         {

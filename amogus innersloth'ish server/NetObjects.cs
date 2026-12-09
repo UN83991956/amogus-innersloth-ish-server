@@ -867,6 +867,15 @@ public class PlayerControlAnticheat : NetObjectAnticheat
         {
             if (!isOwner) return true;
             if (game.GameState != GameStates.Started) return true;
+            if (_object.Data.RoleType != RoleTypes.GuardianAngel)
+            {
+                shouldWrite = false;
+            }
+            var role = (_object.Data.Role as GuardianAngelRole)!;
+            if (role.OnCooldown)
+            {
+                shouldWrite = false;
+            }
         }
         if (rpcCall == RpcCalls.CheckShapeshift)
         {
@@ -1006,14 +1015,20 @@ public class PlayerControlAnticheat : NetObjectAnticheat
         {
             if (!isHost) return true;
             if (game.GameState != GameStates.Started) return true;
+            var role = (_object.Data.Role as GuardianAngelRole)!;
             var targetId = reader.ReadPackedUInt32();
             var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
+
             target.IsProtected = true;
+            var roleOptions = (game.GameOptions as NormalGameOptionsV12)!.roleOptions.GetRoleOption<GuardianAngelRoleOptionsV12>();
+            DelayedTask.Do(roleOptions.ProtectionDurationSeconds,
+                () => target.IsProtected = false);
             try
             {
-                target.Data.Role.SetCooldown((game.GameOptions as NormalGameOptionsV12)!.roleOptions.GetRoleOption<GuardianAngelRoleOptionsV12>().GuardianAngelCooldown);
+                role.SetCooldown(roleOptions.GuardianAngelCooldown);
             }
             catch { }
+
         }
         if (rpcCall == RpcCalls.TriggerSpores)
         {
@@ -1038,8 +1053,8 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                 return true;
             }
             if (_object.Data.RoleType != RoleTypes.Phantom) return true;
-            if (_object.cooldowns.Vanish) return true;
             var phantomRole = (_object.Data.Role as PhantomRole)!;
+            if (phantomRole.OnCooldown) return true;
             if (phantomRole.IsInvisible) return true;
             phantomRole.IsInvisible = true;
             var w = MessageWriter.Get(SendOption.Reliable);
@@ -1069,7 +1084,7 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                     cooldown = (game.GameOptions as NormalGameOptionsV12).roleOptions.GetRoleOption<PhantomRoleOptionsV12>().PhantomCooldown; //((GameOptions as NormalGameOptionsV12)!.roleOptions.roles[RoleTypes.Phantom].RoleOptions as PhantomRoleOptionsV12)!.PhantomCooldown;
                 }
             }
-            phantomRole.SetCooldown(cooldown); // phantom cooldown here
+            phantomRole.SetCooldown(cooldown);
             try
             {
                 var animate = reader.ReadBoolean();

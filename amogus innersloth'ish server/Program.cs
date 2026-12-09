@@ -5,14 +5,17 @@ using System.Text.Json.Serialization;
 
 class Program
 {
+    static bool _onExit = false;
     static void OnExit()
     {
-        var games = InnerNetServer.Instance.games;
-        lock (games)
+        if (_onExit) return;
+        _onExit = true;
+        var clients = InnerNetServer.Instance.allClients;
+        lock (clients)
         {
-            foreach (var game in InnerNetServer.Instance.games.ToArray())
+            foreach (var client in InnerNetServer.Instance.allClients)
             {
-                game.Dispose();
+                DelayedTask.Do(0f, () => InnerNetServer.Instance.DisconnectPlayer(client, Impostor.Api.Innersloth.DisconnectReason.Custom, "server shutting down!"));
             }
         }
         ProgressionManager.Instance.SaveToFile();
