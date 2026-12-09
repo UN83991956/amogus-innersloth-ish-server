@@ -898,13 +898,10 @@ public class InnerNetServer
             GameId = 0;
             allObjects.Clear();
             AllPlayers.Clear();
-            var clients = Clients;
-            lock (clients)
+
+            foreach (var plr in Clients.ToArray())
             {
-                foreach (var plr in Clients.ToArray())
-                {
-                    InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.Custom, "server shutting down!");
-                }
+                InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.ServerRequest, "server shutting down!");
             }
             InnerNetServer.Instance.games.Remove(this);
             GC.SuppressFinalize(this);
@@ -1362,7 +1359,7 @@ public class InnerNetServer
                 var plrAuth = AuthManager.Instance.loggedAuths.FirstOrDefault(x => x.Nonce == nonce);
                 if (plrAuth == null)
                 {
-                    DisconnectPlayer(player, DisconnectReason.Custom, "error! connect to auth first!!! <link=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">click here for more info</link>");
+                    DisconnectPlayer(player, DisconnectReason.Custom, "error! connect to auth first!!! <link=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">click here for more info</link>"); //?
                     return;
                 }
                 player.FriendCode = plrAuth.FriendCode;
@@ -1393,7 +1390,11 @@ public class InnerNetServer
     {
         if (player.currentGame != null)
         {
-            player.currentGame.OnPlayerLeft(player, reason);
+            try
+            {
+                player.currentGame.OnPlayerLeft(player, reason);
+            }
+            catch { }
         }
         var w = MessageWriter.Get();
         w.Write((byte)1);

@@ -1,4 +1,5 @@
-﻿using System.Net.WebSockets;
+﻿using Impostor.Api.Innersloth;
+using System.Net.WebSockets;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,16 +11,23 @@ class Program
     {
         if (_onExit) return;
         _onExit = true;
-        var clients = InnerNetServer.Instance.allClients;
-        lock (clients)
+        foreach (var game in InnerNetServer.Instance.games.ToArray())
         {
-            foreach (var client in InnerNetServer.Instance.allClients)
+            try
             {
-                DelayedTask.Do(0f, () => InnerNetServer.Instance.DisconnectPlayer(client, Impostor.Api.Innersloth.DisconnectReason.Custom, "server shutting down!"));
+                game.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex);
+                Thread.Sleep(4000);
             }
         }
+        
         ProgressionManager.Instance.SaveToFile();
         AdminManager.Instance.SaveToFile();
+        Console.WriteLine("bye bye");
+        Thread.Sleep(1000);
     }
     static void Main()
     {
