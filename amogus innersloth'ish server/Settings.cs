@@ -25,11 +25,10 @@ public static class Settings
                         var jsonObject = JsonObject.Parse(jsonResponse);
 
                         _cachedAddress = "http://"+jsonObject["ip"].ToString() + "/";
-                        Console.WriteLine($"public ip {realaddressomg}");
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("Error: " + ex.Message);
+                        Console.WriteLine(ex.Message);
                     }
                 }
             });
