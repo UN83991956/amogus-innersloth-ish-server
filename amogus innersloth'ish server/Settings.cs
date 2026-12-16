@@ -19,7 +19,6 @@ public static class Settings
                 {
                     try
                     {
-                        Console.WriteLine($"ip {realaddressomg}");
                         var response = await client.GetAsync("https://api.ipify.org?format=json");
 
                         string jsonResponse = await response.Content.ReadAsStringAsync();

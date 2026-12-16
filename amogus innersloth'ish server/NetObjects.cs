@@ -1251,19 +1251,79 @@ public class LobbyBehaviourAnticheat : NetObjectAnticheat
         if (rpcCall == RpcCalls.ExtendLobbyTimer)
         {
             shouldWrite = false;
-            var w = MessageWriter.Get(SendOption.Reliable);
-            w.StartMessage(6);
-            w.Write(game.GameId);
-            w.StartMessage(2);
-            w.WritePacked(obj.NetId);
-            w.Write((byte)RpcCalls.ExtendLobbyTimer);
-            w.WritePacked(0);
-            w.Write(false);
-            w.Write((byte)ExtensionFailureReasons.OutOfExtensionThreshold);
-            w.EndMessage();
-            w.EndMessage();
-            game.Broadcast(w, source);
-            w.Recycle();
+            var extensionId = reader.ReadPackedInt32();
+            if (game.ExtensionAvailable)
+            {
+                if (game.finalExpireTimer == null)
+                {
+                    var w2 = MessageWriter.Get(SendOption.Reliable);
+                    w2.StartMessage(6);
+                    w2.Write(game.GameId);
+                    w2.WritePacked(source.ClientId);
+                    w2.StartMessage(2);
+                    w2.WritePacked(obj.NetId);
+                    w2.Write((byte)RpcCalls.ExtendLobbyTimer);
+                    w2.WritePacked(extensionId);
+                    w2.Write(false);
+                    w2.Write((byte)ExtensionFailureReasons.OutOfExtensionThreshold);
+                    w2.EndMessage();
+                    w2.EndMessage();
+                    InnerNetServer.Instance.SendTo(w2, source);
+                    w2.Recycle();
+                    return false;
+                }
+                if (extensionId < game.ExtensionId)
+                {
+                    var w3 = MessageWriter.Get(SendOption.Reliable);
+                    w3.StartMessage(6);
+                    w3.Write(game.GameId);
+                    w3.WritePacked(source.ClientId);
+                    w3.StartMessage(2);
+                    w3.WritePacked(obj.NetId);
+                    w3.Write((byte)RpcCalls.ExtendLobbyTimer);
+                    w3.WritePacked(extensionId);
+                    w3.Write(false);
+                    w3.Write((byte)ExtensionFailureReasons.WrongExtensionId);
+                    w3.EndMessage();
+                    w3.EndMessage();
+                    InnerNetServer.Instance.SendTo(w3, source);
+                    w3.Recycle();
+                    return false;
+                }
+                game.ExtensionAvailable = false;
+                game.finalExpireTimer.Dispose();
+                game.ExtensionId++;
+                game.SetupLobbyExpire(3f * 60f, false);
+                var w = MessageWriter.Get(SendOption.Reliable);
+                w.StartMessage(5);
+                w.Write(game.GameId);
+                w.StartMessage(2);
+                w.WritePacked(obj.NetId);
+                w.Write((byte)RpcCalls.ExtendLobbyTimer);
+                w.WritePacked(extensionId);
+                w.Write(true);
+                w.EndMessage();
+                w.EndMessage();
+                game.Broadcast(w);
+                w.Recycle();
+            }
+            else
+            {
+                var w = MessageWriter.Get(SendOption.Reliable);
+                w.StartMessage(6);
+                w.Write(game.GameId);
+                w.WritePacked(source.ClientId);
+                w.StartMessage(2);
+                w.WritePacked(obj.NetId);
+                w.Write((byte)RpcCalls.ExtendLobbyTimer);
+                w.WritePacked(extensionId);
+                w.Write(false);
+                w.Write((byte)ExtensionFailureReasons.NoExtensionAvailable);
+                w.EndMessage();
+                w.EndMessage();
+                InnerNetServer.Instance.SendTo(w, source);
+                w.Recycle();
+            }
         }
         return false;
     }

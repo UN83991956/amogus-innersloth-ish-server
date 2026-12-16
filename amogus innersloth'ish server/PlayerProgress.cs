@@ -37,7 +37,7 @@ public class PlayerProgress
     {
         get
         {
-            return 100 + (35 * (Level - 1) - (1 * ((Level - 1) % 5)));
+            return 100 + (35 * (Level - 1) - (1 * ((Level - 1) % 5))); //i dont really know if theres a better way and more accurate for this pls help
         }
     }
 

@@ -33,6 +33,7 @@ public class InnerNetServer
         {
             connection.Dispose();
             currentGame = null;
+            ClientId = -1;
             InnerNetServer.Instance.allClients.Remove(this);
             GC.SuppressFinalize(this);
         }
@@ -53,6 +54,8 @@ public class InnerNetServer
     {
         public DelayedTask expireTimer = null!;
         public DelayedTask finalExpireTimer = null!;
+        public bool ExtensionAvailable = true;
+        public int ExtensionId = 0;
         public bool IsPublic = false;
         DateTime createdTime = DateTime.Now;
         public DateTime StartedTime;
@@ -76,6 +79,36 @@ public class InnerNetServer
                 InnerNetServer.Instance.SendTo(writer, player);
             }
         }
+        public void SetupLobbyExpire(float seconds, bool extensionAvailable = true)
+        {
+            expireTimer = DelayedTask.Do(seconds, () => {
+                var obj = allObjects.FirstOrDefault(x => x as LobbyBehaviour != null) as LobbyBehaviour;
+                var w = MessageWriter.Get(SendOption.Reliable);
+                w.StartMessage(5);
+                w.Write(GameId);
+                w.StartMessage(2);
+                w.WritePacked(obj.NetId);
+                w.Write((byte)RpcCalls.LobbyTimeExpiring);
+                w.WritePacked(60);
+                w.Write(extensionAvailable);
+                if (extensionAvailable)
+                {
+                    w.WritePacked(Host.ClientId);
+                    w.WritePacked(ExtensionId);
+                    w.WritePacked(3 * 60);
+                }
+                w.EndMessage();
+                w.EndMessage();
+                Broadcast(w);
+                w.Recycle();
+                finalExpireTimer = DelayedTask.Do(61f, () => {
+                    foreach (var player in Clients.ToList())
+                    {
+                        InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.LobbyInactivity);
+                    }
+                });
+            });
+        }
         public void OnPlayerLeft(Player player, DisconnectReason reason)
         {
             if (!Clients.Contains(player)) return;
@@ -98,7 +131,7 @@ public class InnerNetServer
                 {
                     if (Clients.Count > 0)
                     {
-                        Host = Clients.OrderBy(x => npi.PlayerId).ToList()[0];
+                        Host = Clients.OrderBy(x => npi.PlayerId).ToArray()[0];
                     }
                     else
                     {
@@ -125,7 +158,6 @@ public class InnerNetServer
             }
             Broadcast(w);
             w.Recycle();
-
         }
         public void OnPlayerJoin(Player player)
         {
@@ -151,27 +183,7 @@ public class InnerNetServer
             }
             if (expireTimer == null)
             {
-                expireTimer = DelayedTask.Do(9f * 60f, () => {
-                    var obj = allObjects.FirstOrDefault(x => x as LobbyBehaviour != null) as LobbyBehaviour;
-                    var w = MessageWriter.Get(SendOption.Reliable);
-                    w.StartMessage(5);
-                    w.Write(GameId);
-                    w.StartMessage(2);
-                    w.WritePacked(obj.NetId);
-                    w.Write((byte)RpcCalls.LobbyTimeExpiring);
-                    w.WritePacked(60);
-                    w.Write(false);
-                    w.EndMessage();
-                    w.EndMessage();
-                    Broadcast(w);
-                    w.Recycle();
-                    finalExpireTimer = DelayedTask.Do(61f, () => {
-                        foreach (var player in Clients.ToList())
-                        {
-                            InnerNetServer.Instance.DisconnectPlayer(player, DisconnectReason.LobbyInactivity);
-                        }
-                    });
-                });
+                SetupLobbyExpire(9f * 60f);
             }
             Console.WriteLine($"player {player.PlayerName} joining {GameCodeParser.IntToGameName(GameId)}");
             player.currentGame = this;
@@ -297,15 +309,17 @@ public class InnerNetServer
                     w.Write(newLevel - 1);
                     w.Write(maxLevel - 1);
                     w.Write(pod);
+                    var random = new Random().Next(0, 2) == 1;
+                    var mult = random ? 420f : -420f;
                     w.Write(0);
-                    w.Write(69);
+                    w.Write((int)(69 * (levelledUp ? mult : 1)));
                     w.Write(0);
-                    w.Write(69);
+                    w.Write((int)(69 * (levelledUp ? mult : 1)));
                     w.Write(levelledUp);
                     if (levelledUp)
                     {
-                        w.Write(new Random().Next(0, 2) == 1 ? 420.69f : -420.69f);
-                        w.Write(new Random().Next(0, 2) == 1 ? 420.69f : -420.69f);
+                        w.Write(mult);
+                        w.Write(mult);
                         w.Write(playerProgress.RequiredXpToLevelUp);
                     }
                     w.EndMessage();
@@ -421,6 +435,17 @@ public class InnerNetServer
             if (ban)
             {
                 ipBans.Add(player.connection.EndPoint.Address.ToString());
+            }
+            if (reason == DisconnectReason.Hacking)
+            {
+                if (new Random().Next(0, 6) == 5)
+                {
+                    OnPlayerLeft(player, reason);
+                    reason = DisconnectReason.Custom;
+                    var customReason = "You were banned for hacking\n\n<link=\"roblox://\">Go exploit on roblox instead stinky</link>";
+                    InnerNetServer.Instance.DisconnectPlayer(player, reason, customReason); //hehe~
+                    return;
+                }
             }
             var w = MessageWriter.Get(SendOption.Reliable);
             w.StartMessage(11);
@@ -1320,7 +1345,7 @@ public class InnerNetServer
         player.Dispose();
 
     }
-    void SendTo(MessageWriter writer, Player target)
+    public void SendTo(MessageWriter writer, Player target)
     {
         target.connection.Send(writer);
     }
@@ -1359,7 +1384,7 @@ public class InnerNetServer
                 var plrAuth = AuthManager.Instance.loggedAuths.FirstOrDefault(x => x.Nonce == nonce);
                 if (plrAuth == null)
                 {
-                    DisconnectPlayer(player, DisconnectReason.Custom, "error! connect to auth first!!! <link=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">click here for more info</link>"); //?
+                    DisconnectPlayer(player, DisconnectReason.Custom, "error! connect to auth first!!!");
                     return;
                 }
                 player.FriendCode = plrAuth.FriendCode;

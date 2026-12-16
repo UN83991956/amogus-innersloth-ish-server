@@ -58,8 +58,8 @@ class Program
         var json = JsonDocument.Parse(File.ReadAllText("cfg.json"));
         var rootElement = json.RootElement;
         Settings.ServerIp = rootElement.GetProperty("ServerIp").GetString()!;
-        Settings.HttpPrefix = rootElement.GetProperty("HttpPrefix").GetString()!;
         Settings.Port = rootElement.GetProperty("Port").GetUInt16();
+        Settings.HttpPrefix = rootElement.GetProperty("HttpPrefix").GetString()!;
         Console.WriteLine($"Server Ip: {Settings.ServerIp}\nHttp Prefix: {Settings.HttpPrefix}\nPort: {Settings.Port}");
         //new AuthManager();
         new InnerNetServer();
