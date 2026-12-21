@@ -827,44 +827,49 @@ public class PlayerControlAnticheat : NetObjectAnticheat
         if (rpcCall == RpcCalls.CheckMurder)
         {
             if (!isOwner) return true;
-            if (reader.Position == reader.Length) return true;
             if (game.GameState != GameStates.Started) return true;
             shouldWrite = false;
-            var targetId = reader.ReadPackedUInt32();
-            var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
-            var murderResult = MurderResultFlags.Succeeded;
-            if (!_object.Data.IsImpostor || _object.Data.IsDead || target.Data.IsDead)
-                murderResult = MurderResultFlags.FailedError;
-            if (target.IsProtected)
-                murderResult = MurderResultFlags.FailedProtected;
-            if (murderResult == MurderResultFlags.Succeeded || murderResult == MurderResultFlags.FailedProtected)
-                source.PlayerProgress.AttemptKillsInGame++;
-            if (murderResult == MurderResultFlags.Succeeded)
-            {
-                target.Data.IsDead = true;
-                if (game.GameOptions.GameMode == GameModes.Normal || game.GameOptions.GameMode == GameModes.NormalFools)
+            try {
+                var targetId = reader.ReadPackedUInt32();
+                var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
+                var murderResult = MurderResultFlags.Succeeded;
+                if (!_object.Data.IsImpostor || _object.Data.IsDead || target.Data.IsDead)
+                    murderResult = MurderResultFlags.FailedError;
+                if (target.IsProtected)
+                    murderResult = MurderResultFlags.FailedProtected;
+                if (murderResult == MurderResultFlags.Succeeded || murderResult == MurderResultFlags.FailedProtected)
+                    source.PlayerProgress.AttemptKillsInGame++;
+                if (murderResult == MurderResultFlags.Succeeded)
                 {
-                    var gameOptions = (game.GameOptions as NormalGameOptionsV12)!;
-                    _object.SetKillCooldown(gameOptions.KillCooldown);
+                    target.Data.IsDead = true;
+                    if (game.GameOptions.GameMode == GameModes.Normal || game.GameOptions.GameMode == GameModes.NormalFools)
+                    {
+                        var gameOptions = (game.GameOptions as NormalGameOptionsV12)!;
+                        _object.SetKillCooldown(gameOptions.KillCooldown);
+                    }
+                    if (game.GameOptions.GameMode == GameModes.HideNSeek || game.GameOptions.GameMode == GameModes.SeekFools)
+                    {
+                        var gameOptions = game.GameOptions as HideNSeekGameOptionsV12;
+                        _object.SetKillCooldown(1f);
+                    }
                 }
-                if (game.GameOptions.GameMode == GameModes.HideNSeek || game.GameOptions.GameMode == GameModes.SeekFools)
-                {
-                    var gameOptions = game.GameOptions as HideNSeekGameOptionsV12;
-                    _object.SetKillCooldown(1f);
-                }
+                var w = MessageWriter.Get(SendOption.Reliable);
+                w.StartMessage(5);
+                w.Write(game.GameId);
+                w.StartMessage(2);
+                w.WritePacked(_object.NetId);
+                w.Write((byte)RpcCalls.MurderPlayer);
+                w.WritePacked(targetId);
+                w.Write((byte)murderResult);
+                w.EndMessage();
+                w.EndMessage();
+                game.Broadcast(w);
+                w.Recycle();
             }
-            var w = MessageWriter.Get(SendOption.Reliable);
-            w.StartMessage(5);
-            w.Write(game.GameId);
-            w.StartMessage(2);
-            w.WritePacked(_object.NetId);
-            w.Write((byte)RpcCalls.MurderPlayer);
-            w.WritePacked(targetId);
-            w.Write((byte)murderResult);
-            w.EndMessage();
-            w.EndMessage();
-            game.Broadcast(w);
-            w.Recycle();
+            catch
+            {
+                return true;
+            }
         }
         if (rpcCall == RpcCalls.CheckProtect)
         {
