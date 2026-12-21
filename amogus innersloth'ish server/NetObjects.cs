@@ -829,7 +829,8 @@ public class PlayerControlAnticheat : NetObjectAnticheat
             if (!isOwner) return true;
             if (game.GameState != GameStates.Started) return true;
             shouldWrite = false;
-            try {
+            try 
+            {
                 var targetId = reader.ReadPackedUInt32();
                 var target = (game.allObjects.FirstOrDefault(x => x.NetId == targetId) as PlayerControl)!;
                 var murderResult = MurderResultFlags.Succeeded;
