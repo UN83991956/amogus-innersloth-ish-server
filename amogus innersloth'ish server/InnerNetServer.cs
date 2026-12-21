@@ -1305,9 +1305,12 @@ public class InnerNetServer
                     var reportOutcome = ReportOutcome.Reported;
                     var reportedPlayerName = "";
                     if (target == null) reportOutcome = ReportOutcome.NotReportedNotFound;
-                    player.ReportsPerMinute++;
-                    DelayedTask.Do(60f, () => player.ReportsPerMinute--);
                     if (player.ReportsPerMinute > 10) reportOutcome = ReportOutcome.NotReportedRateLimit;
+                    if (reportOutcome != ReportOutcome.NotReportedNotFound && reportOutcome != ReportOutcome.NotReportedUnknown)
+                    {
+                        player.ReportsPerMinute++;
+                        DelayedTask.Do(60f, () => player.ReportsPerMinute--);
+                    }
                     if (reportOutcome == ReportOutcome.Reported)
                     {
                         reportedPlayerName = target.PlayerName;
@@ -1384,7 +1387,7 @@ public class InnerNetServer
                 var plrAuth = AuthManager.Instance.loggedAuths.FirstOrDefault(x => x.Nonce == nonce);
                 if (plrAuth == null)
                 {
-                    DisconnectPlayer(player, DisconnectReason.Custom, "error! connect to auth first!!!");
+                    DisconnectPlayer(player, DisconnectReason.ErrorAuthNonceFailure);
                     return;
                 }
                 player.FriendCode = plrAuth.FriendCode;
