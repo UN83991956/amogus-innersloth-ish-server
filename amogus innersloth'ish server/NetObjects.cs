@@ -541,7 +541,10 @@ public class VoteBanSystem : InnerNetObject
 }
 public class ShipStatus : InnerNetObject
 {
-    public ShipStatus() { }
+    public ShipStatus() 
+    {
+        Anticheat = new ShipStatusAnticheat(this);
+    }
     public override void Deserialize(MessageReader reader, bool initialState)
     {
     }
@@ -882,7 +885,11 @@ public class PlayerControlAnticheat : NetObjectAnticheat
             if (!isOwner) return true;
             if (game.GameState != GameStates.Started) return true;
         }
-
+        if (rpcCall == RpcCalls.RejectShapeshift)
+        {
+            if (!isHost) return true;
+            if (game.GameState != GameStates.Started) return true;
+        }
         if (rpcCall == RpcCalls.CheckZipline)
         {
             if (!isOwner) return true;
@@ -1400,4 +1407,33 @@ public class MeetingHudAnticheat : NetObjectAnticheat
         return false;
     }
     public MeetingHud _object;
+}
+public class ShipStatusAnticheat : NetObjectAnticheat
+{
+    public ShipStatusAnticheat(ShipStatus obj)
+    {
+        _object = obj;
+    }
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    {
+        shouldWrite = true;
+        var reader = MessageReader.Get(innerReader);
+        var rpcCall = (RpcCalls)callId;
+        var isOwner = _object.OwnerId == source.ClientId;
+        var isHost = game.Host == source;
+        var obj = _object;
+        if (rpcCall == RpcCalls.SpiritGuideMessage)
+        {
+            var playerControl = source.Character;
+            var role = (playerControl.Data.Role as SpiritGuideRole)!;
+            if (parentTag != 6) return true;
+            if (role == null) return true;
+            if (role.OnCooldown) return true;
+            var array = reader.ReadBytesAndSize();
+            if (array.Length < 1 || array.Length > 3) return true;
+            role.SetCooldown((game.GameOptions as NormalGameOptionsV12)!.roleOptions.GetRoleOption<SpiritGuideRoleOptionsV12>().SpiritGuideCooldownSeconds);
+        }
+        return false;
+    }
+    public ShipStatus _object;
 }
