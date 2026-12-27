@@ -751,6 +751,8 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                 result.Write((byte)RpcCalls.SendChat);
                 result.Write(resultstr);
                 result.EndMessage();
+
+                game.chatLogs.Add(source.PlayerName, msg);
             }
             catch (Exception ex)
             {

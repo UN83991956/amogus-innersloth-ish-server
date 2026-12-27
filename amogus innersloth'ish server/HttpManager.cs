@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.WebSockets;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -15,6 +16,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Web;
 
 public static class HttpManager 
 {
@@ -33,7 +35,7 @@ public static class HttpManager
         }
         public string Address;
         public ulong RequestsPerMinute = 0;
-        public bool IsRatelimited => RequestsPerMinute >= 30;
+        public bool IsRatelimited => RequestsPerMinute >= 50;
         public static List<AddressTotalRequests> erm = new();
     }
     public static async Task HandleRequest(HttpListenerContext context, HttpListenerRequest request, HttpListenerResponse response)
@@ -70,6 +72,8 @@ public static class HttpManager
             var method = request.HttpMethod;
             if (url.StartsWith("/admin") && method == "GET")
             {
+                string responseString;
+
                 if (url.StartsWith("/admin/reports"))
                 {
                     var ending = url.Replace("/admin/reports", "");
@@ -77,14 +81,20 @@ public static class HttpManager
                     {
                         var idStr = ending.Replace("/id/", "");
                         var didParse = ulong.TryParse(idStr, out var parsedId);
+
                         if (!didParse)
                         {
                             FinishResponse("bad request", 400);
                             return;
                         }
+
+                        responseString = File.ReadAllText("Pages\\reportIndexPage.html");
+
+                        FinishResponse(responseString);
                         return;
                     }
-                    string responseString = File.ReadAllText("Pages\\reportPage.html");
+                    responseString = File.ReadAllText("Pages\\reportPage.html");
+
                     FinishResponse(responseString);
                 }
                 else
@@ -106,7 +116,67 @@ public static class HttpManager
                     FinishResponse("forbidden", 403);
                     return;
                 }
+
                 FinishResponse(JsonSerializer.Serialize(AdminManager.Instance.Reports, new JsonSerializerOptions { IncludeFields = true }));
+                return;
+            }
+            else if (url.StartsWith("/api/report/") && method == "GET")
+            {
+                var authorization = request.Headers["Authorization"]!;
+                if (authorization == null)
+                {
+                    FinishResponse("bad request", 400);
+                    return;
+                }
+                var account = AdminManager.Instance.AdminAccounts.FirstOrDefault(x => x.Base64ed == authorization);
+                if (account == null)
+                {
+                    FinishResponse("forbidden", 403);
+                    return;
+                }
+                var succeed = uint.TryParse(url.Replace("/api/report/", "").Replace("/", ""), out var id);
+                if (!succeed)
+                {
+                    FinishResponse("bad request", 400);
+                    return;
+                }
+                var report = AdminManager.Instance.Reports.FirstOrDefault(x => x.Id == id);
+                if (report != null)
+                {
+                    FinishResponse(JsonSerializer.Serialize(report, new JsonSerializerOptions { IncludeFields = true }));
+                }
+                return;
+            }
+            else if (url.StartsWith("/api/ban") && method == "POST")
+            {
+                var authorization = request.Headers["Authorization"]!;
+                if (authorization == null)
+                {
+                    FinishResponse("bad request", 400);
+                    return;
+                }
+                var account = AdminManager.Instance.AdminAccounts.FirstOrDefault(x => x.Base64ed == authorization);
+                if (account == null)
+                {
+                    FinishResponse("forbidden", 403);
+                    return;
+                }
+                
+                var reader = new StreamReader(request.InputStream, request.ContentEncoding);
+                var json = JsonObject.Parse(reader.ReadToEnd());
+                var addresstoban = (string)json["Address"]!;
+                var banreason = (string)json["Reason"]!;
+                var days_parseSucceed = uint.TryParse((string)json["Duration"]!, out var daysDuration);
+                if (!days_parseSucceed)
+                {
+                    Console.WriteLine("couldnt parse");
+                    FinishResponse("bad request", 400);
+                    return;
+                }
+                if (AdminManager.Instance.PlayersBanned.FirstOrDefault(x => x.Address == addresstoban) != null) AdminManager.Instance.PlayersBanned.Remove(AdminManager.Instance.PlayersBanned.FirstOrDefault(x => x.Address == addresstoban));
+                var ban = new AdminManager.BannedPlayer(addresstoban, banreason, DateTime.UtcNow.AddDays(daysDuration));
+                AdminManager.Instance.PlayersBanned.Add(ban);
+                FinishResponse("banned!", 200);
                 return;
             }
             else if (url == "/")
@@ -206,7 +276,7 @@ public static class HttpManager
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine(ex);
+                    Console.WriteLine(ex.Message);
                 }
             }
             else
@@ -222,7 +292,7 @@ public static class HttpManager
         }
         catch(Exception ex)
         {
-            Console.WriteLine(ex);
+            Console.WriteLine(ex.Message);
         }
     }
     public static void Start()
@@ -267,7 +337,12 @@ public class AdminManager
     }
     public class Report
     {
-        public Report(ulong id, string sourceAddress, string sourcePlayerName, string targetAddress, string targetPlayerName, ReportReasons reason, string[] chatLogs = null, string[] rpcLogs = null)
+        public class ChatLog()
+        {
+            public string PlayerName;
+            public string Message;
+        }
+        public Report(ulong id, string sourceAddress, string sourcePlayerName, string targetAddress, string targetPlayerName, ReportReasons reason, Dictionary<string, string> chatLogs, string[] rpcLogs = null)
         {
             Id = id;
             SourceAddress = sourceAddress;
@@ -275,14 +350,23 @@ public class AdminManager
             TargetAddress = targetAddress;
             TargetPlayerName = targetPlayerName;
             _reason = reason;
+            var list = new List<ChatLog>();
+            foreach (var log in chatLogs)
+            {
+                list.Add(new() { PlayerName = log.Key, Message = log.Value });
+            }
+            this.chatLogs = list;
+            StringDateTime = StringDateTime = CreatedTime.ToUniversalTime().ToString();
+            Reason = _reason.ToString();
         }
         public ulong Id;
         public string SourceAddress;
         public string SourcePlayerName;
         public string TargetAddress;
         public string TargetPlayerName;
-        public string Reason => _reason.ToString();
-        public string StringDateTime => CreatedTime.ToUniversalTime().ToString();
+        public string Reason = "";
+        public string StringDateTime;
+        public List<ChatLog> chatLogs;
         [JsonIgnore]
         public ReportReasons _reason;
         [JsonIgnore]
@@ -300,6 +384,8 @@ public class AdminManager
         public string Reason;
         [JsonIgnore]
         public long ExpireTimestamp => ExpireDate.Ticks;
+        [JsonIgnore]
+        public bool Expired => ExpireDate.Ticks < DateTime.Now.Ticks;
         public DateTime ExpireDate;
     }
     public static void Start()
@@ -319,7 +405,6 @@ public class AdminManager
                 var str = Encoding.UTF8.GetString(memoryStream.ToArray());
                 File.WriteAllText("adminstuff.json", str);
                 adminStuffJson = str;
-                Console.WriteLine(str);
             }
             else
             {
@@ -327,20 +412,27 @@ public class AdminManager
             }
         }
         
-        Instance = JsonSerializer.Deserialize<AdminManager>(adminStuffJson, new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyFields = true, IgnoreReadOnlyProperties = true })!;
+        Instance = JsonSerializer.Deserialize<AdminManager>(adminStuffJson, new JsonSerializerOptions { IncludeFields = true })!;
     }
-    public void ReportPlayer(string sourceName, string sourceAddress, string targetName, string targetAddress, ReportReasons reportReason)
+    public void ReportPlayer(string sourceName, string sourceAddress, string targetName, string targetAddress, ReportReasons reportReason, Dictionary<string, string> chatLogs = null)
     {
         var id = 0ul;
         var lastReport = Reports.LastOrDefault();
         if (lastReport != null) id = lastReport.Id;
         id++;
-        //var report = new Report(id, sourceAddress, sourceName, targetAddress, targetName, reportReason);
-        //Reports.Add(report); errors on deserialize might fix later or never!!
+        var report = new Report(id, sourceAddress, sourceName, targetAddress, targetName, reportReason, chatLogs);
+        Reports.Add(report);
     }
     public void SaveToFile()
     {
-        File.WriteAllText("adminstuff.json", JsonSerializer.Serialize(this, new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyFields = true, IgnoreReadOnlyProperties = true , DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        foreach (var plr in PlayersBanned.ToArray())
+        {
+            if (plr.Expired)
+            {
+                PlayersBanned.Remove(plr);
+            }
+        } 
+        File.WriteAllText("adminstuff.json", JsonSerializer.Serialize(this, new JsonSerializerOptions { IncludeFields = true }));
     }
     public List<AdminAccount> AdminAccounts = new();
     public List<BannedPlayer> PlayersBanned = new();

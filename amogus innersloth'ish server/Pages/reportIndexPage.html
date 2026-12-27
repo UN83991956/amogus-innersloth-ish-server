@@ -1,0 +1,173 @@
+<head>
+    <title>Reports</title>
+    <style>
+        body {
+            background-color: black;
+            width: 99%;
+            height: 98%;
+            margin: auto;
+        }
+
+        b, label, link, a {
+            color: white;
+            font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+        }
+
+        textarea {
+            resize: none;
+        }
+
+        div.main {
+            margin: auto;
+            width: 100%;
+            text-align: center;
+        }
+
+        div.chatLogsDiv {
+            margin: auto;
+            width: 75%;
+            height: 69%;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scrollbar-width: 0px;
+            border-width: 4px;
+            border-style: solid;
+            border-color: white;
+            border-radius: 8px;
+            padding: 0;
+        }
+        div.chatLogsDiv::-webkit-scrollbar {
+            display: none;
+        }
+        div.logContainer {
+            display: flex;
+            justify-content: space-between;
+            align-content: center;
+            height: 10%;
+            width: 100%;
+            background-color:rgb(255 255 255 / .1);
+            border-color: white;
+            border-bottom-style: solid;
+            border-width: 5px;
+        }
+    </style>
+    <script>
+        async function fetchReports() {
+            var authorization = localStorage.getItem('authorization');
+            var response = await (await fetch('/api/report/' + window.location.pathname.replace('/admin/reports/id/', ''),{
+                method:'GET',
+                headers: {
+                    Authorization : authorization
+                }
+            }));
+            if (response.status == 403) {
+                window.location = "/login";
+                return;
+            }
+            var response = await response.json();
+            
+            sourceAddress = response.SourceAddress;
+            targetAddress = response.TargetAddress;
+            sourceName = response.SourcePlayerName;
+            targetName = response.TargetPlayerName;
+            document.getElementsByClassName('reportReason')[0].innerHTML = document.getElementsByClassName('reportReason')[0].innerHTML.replace('{reason}', response.Reason);
+            document.getElementsByClassName('sourceName')[0].innerHTML = document.getElementsByClassName('sourceName')[0].innerHTML.replace('{name}', response.SourcePlayerName);
+            document.getElementsByClassName('targetName')[0].innerHTML = document.getElementsByClassName('targetName')[0].innerHTML.replace('{name}', response.TargetPlayerName);
+
+            var chatLogsDiv = document.getElementsByClassName('chatLogsDiv')[0];
+
+            var array = response.chatLogs;
+            array.forEach(log => {
+                const newelement = document.createElement('div');
+                newelement.style = "align-content: center;"
+                newelement.className = 'logContainer';
+                newelement.innerHTML = '<label style="font-size: 135%; align-content: center;">{playerName}: {chatMessage}</label>'.replace('{playerName}', log.PlayerName).replace('{chatMessage}', log.Message);
+                document.getElementsByClassName('chatLogsDiv')[0].appendChild(newelement);
+            });
+        }
+        fetchReports();
+    </script>
+</head>
+<body>
+    <div class="main">
+        <div class="reportDiv">
+            <b style="font-size: 200%" class="reportsLabel">Report</b>
+            <br>
+            <br>
+            <br>
+            <b style="font-size: 125%" class="reportReason">Report reason: {reason}</b>
+            <br>
+            <br>
+            <label class="sourceName">Source name: {name}</label>
+            <br>
+            <label class="targetName">Target name: {name}</label>
+            <br>
+            <br>
+            <b style="font-size: 125%">Chat logs</b>
+            <div class="chatLogsDiv"></div>
+        </div>
+        <div hidden class="BanDiv">
+            <b style="font-size: 200%" class="banLabel">Ban {targetname}</b>
+            <br>
+            <br>
+            <br>
+            <br>
+            <label>Reason</label>
+            <br>
+            <input class="reasonInput" ></label>
+            <br>
+            <label>Duration in days</label>
+            <br>
+            <input class="daysDurationInput"></input>
+            <br>
+            <br>
+            <button onclick="
+            (async () => {
+                var authorization = localStorage.getItem('authorization');
+            const reason = document.getElementsByClassName('reasonInput')[0].value;
+            const duration = document.getElementsByClassName('daysDurationInput')[0].value;
+            var response = await fetch('/api/ban/',{
+                method:'POST',
+                headers: {
+                    Authorization : authorization
+                },
+                body: JSON.stringify({
+                    Address: sourceAddress,
+                    Reason: reason,
+                    Duration: duration,
+                })
+            });
+            if (response.status === 200){
+                alert('successfully banned!');
+            }
+            else{
+                alert('error ' + response.status)
+            }
+            })();
+            ">Confirm ban</button>
+        </div>
+        <br>
+        <button class="banTargetButton" onclick="
+        document.getElementsByClassName('BanDiv')[0].toggleAttribute('hidden', false);
+        document.getElementsByClassName('reportDiv')[0].toggleAttribute('hidden', true);
+        document.getElementsByClassName('banTargetButton')[0].toggleAttribute('hidden', true);
+        document.getElementsByClassName('banSourceButton')[0].toggleAttribute('hidden', true);
+
+        document.getElementsByClassName('banLabel')[0].innerHTML = targetName;
+
+        addressToBan = targetAddress
+        ">Ban Target</button>
+
+        <button class="banSourceButton" onclick="
+        document.getElementsByClassName('BanDiv')[0].toggleAttribute('hidden', false);
+        document.getElementsByClassName('reportDiv')[0].toggleAttribute('hidden', true);
+        document.getElementsByClassName('banTargetButton')[0].toggleAttribute('hidden', true);
+        document.getElementsByClassName('banSourceButton')[0].toggleAttribute('hidden', true);
+
+        document.getElementsByClassName('banLabel')[0].innerHTML = sourceName;
+
+        addressToBan = sourceAddress
+        
+        ">Ban Source</button>
+    </div>
+</body>

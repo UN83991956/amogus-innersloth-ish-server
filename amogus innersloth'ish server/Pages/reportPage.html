@@ -8,7 +8,7 @@
             margin: auto;
         }
 
-        b, label, link {
+        b, label, link, a {
             color: white;
             font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
         }
@@ -65,14 +65,13 @@
                 window.location = "/login";
                 return;
             }
-            var response = await response.text();
-            var array = JSON.parse(response);
+            var array = await response.json();
             
             var reportListElement = document.getElementsByClassName("reportList")[0];
             array.forEach(v => {
                 const element = document.createElement('div');
                 element.className = 'reportContainer';
-                element.innerHTML = '<link style = "font-size: 130%; align-self: center;">' + v.TargetPlayerName +' for ' + v.Reason +'</link><label style = "font-size: 130%; align-self: center;">' + v.StringDateTime  +'</label>';
+                element.innerHTML = '<a href="/admin/reports/id/' + v.Id + '" style="font-size: 130%; align-self: center;">' + v.TargetPlayerName +' for ' + v.Reason +'</a><label style = "font-size: 130%; align-self: center;">' + v.StringDateTime  +'</label>';
                 reportListElement.appendChild(element);
             });
             //}

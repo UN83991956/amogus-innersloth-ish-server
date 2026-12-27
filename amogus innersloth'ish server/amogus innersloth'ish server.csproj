@@ -33,6 +33,9 @@
     <None Update="Pages\gameList.html">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Pages\reportIndexPage.html">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Pages\reportPage.html">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

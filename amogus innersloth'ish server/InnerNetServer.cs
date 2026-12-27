@@ -67,6 +67,7 @@ public class InnerNetServer
             }
         }
         public List<Player> recentClients = new();
+        public Dictionary<string, string> chatLogs = new();
         public Game(int gameId)
         {
             GameId = gameId;
@@ -773,7 +774,7 @@ public class InnerNetServer
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine(ex);
+                            Console.WriteLine(ex.Message);
                         }
                     }
                     if (tag == 5)
@@ -886,7 +887,7 @@ public class InnerNetServer
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine(ex);
+                            Console.WriteLine(ex.Message);
                             KickPlayer(player, true, DisconnectReason.Hacking);
                             shouldWrite = false;
                             succeed = false;
@@ -896,7 +897,7 @@ public class InnerNetServer
                 }
                 catch (Exception ex)
                 {
-                    //Console.WriteLine(ex);
+                    //Console.WriteLine(ex.Message);
                     shouldWrite = false;
                     succeed = false;
                     break;
@@ -1176,7 +1177,7 @@ public class InnerNetServer
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine(ex);
+                            Console.WriteLine(ex.Message);
                         }
                         result.Recycle();
                     }
@@ -1317,7 +1318,7 @@ public class InnerNetServer
                     if (reportOutcome == ReportOutcome.Reported)
                     {
                         reportedPlayerName = target.PlayerName;
-                        AdminManager.Instance.ReportPlayer(player.PlayerName, player.connection.EndPoint.Address.ToString(), reportedPlayerName, target.connection.EndPoint.Address.ToString(), reportReason);
+                        AdminManager.Instance.ReportPlayer(player.PlayerName, player.connection.EndPoint.Address.ToString(), reportedPlayerName, target.connection.EndPoint.Address.ToString(), reportReason, game.chatLogs);
                     }
                     var w = MessageWriter.Get(SendOption.Reliable);
                     w.StartMessage(17);
@@ -1371,6 +1372,7 @@ public class InnerNetServer
                 InnerNetServer.SendIncorrectVersion(args.Connection);
                 return;
             }
+            
             string playerName = handshakeData.ReadString();
             var nonce = handshakeData.ReadUInt32();
 
@@ -1396,10 +1398,16 @@ public class InnerNetServer
                 player.FriendCode = plrAuth.FriendCode;
                 AuthManager.Instance.loggedAuths.Remove(plrAuth);
             }
+            var banThing = AdminManager.Instance.PlayersBanned.FirstOrDefault(x => !x.Expired && x.Address == address);
+            if (banThing != null)
+            {
+                DisconnectPlayer(player, DisconnectReason.Custom, $"Due to {banThing.Reason}, your account has been banned {(banThing.ExpireDate == DateTime.MaxValue ? "permanently" : $"until {banThing.ExpireDate.ToShortDateString()}\nPlease take this time to reflect and remember our <link=\"https://www.innersloth.com/code-of-conduct/\">Code of Conduct</link>")}");
+                return;
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex);
+            Console.WriteLine(ex.Message);
         }
         if (player == null)
         {
