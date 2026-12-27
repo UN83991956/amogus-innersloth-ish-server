@@ -726,6 +726,11 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                 var msg = reader.ReadString();
                 if (msg.Length >= 120) return true;
                 if (msg.Contains("[") || msg.Contains("]") || msg.Contains("<") || msg.Contains(">")) return true;
+                if (chatsIn3Seconds > 6) return true;
+
+                chatsIn3Seconds++;
+                DelayedTask.Do(3f, () => chatsIn3Seconds--);
+
                 shouldWrite = false;
 
                 var resultstr = msg;
@@ -769,6 +774,10 @@ public class PlayerControlAnticheat : NetObjectAnticheat
         if (rpcCall == RpcCalls.SendQuickChat)
         {
             if (!isOwner) return true;
+            if (chatsIn3Seconds > 6) return true;
+
+            chatsIn3Seconds++;
+            DelayedTask.Do(3f, () => chatsIn3Seconds--);
         }
         if (rpcCall == RpcCalls.SetLevel)
         {
@@ -1155,6 +1164,7 @@ public class PlayerControlAnticheat : NetObjectAnticheat
     public bool HasSentSetVisorStr = false;
     public bool HasSentSetPetStr = false;
     public bool HasSentSetNamePlateStr = false;
+    public int chatsIn3Seconds = 0;
     public PlayerControl _object;
     public string[] censoredWords = [ // pls someone add more for me i dont wanna do research for ts
         "nigger",
