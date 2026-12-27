@@ -111,8 +111,8 @@ public class InnerNetServer
         }
         public void OnPlayerLeft(Player player, DisconnectReason reason)
         {
+            Console.WriteLine(Clients.Contains(player));
             if (!Clients.Contains(player)) return;
-            player.ClientId = -1;
             var npi = AllPlayers.FirstOrDefault(x => x.ClientId == player.ClientId);
             if (npi != null)
             {
@@ -145,7 +145,7 @@ public class InnerNetServer
             w.Write(GameId);
             w.Write(player.ClientId);
             w.Write(Host.ClientId);
-            w.Write((int)reason);
+            w.Write((byte)reason);
             w.EndMessage();
             if (npi != null)
             {
@@ -158,6 +158,7 @@ public class InnerNetServer
             }
             Broadcast(w);
             w.Recycle();
+            player.ClientId = -1;
         }
         public void OnPlayerJoin(Player player)
         {
@@ -436,6 +437,7 @@ public class InnerNetServer
             {
                 ipBans.Add(player.connection.EndPoint.Address.ToString());
             }
+#if DEBUG
             if (reason == DisconnectReason.Hacking)
             {
                 if (new Random().Next(0, 6) == 5)
@@ -447,6 +449,7 @@ public class InnerNetServer
                     return;
                 }
             }
+#endif
             var w = MessageWriter.Get(SendOption.Reliable);
             w.StartMessage(11);
             w.Write(GameId);
