@@ -726,10 +726,10 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                 var msg = reader.ReadString();
                 if (msg.Length >= 120) return true;
                 if (msg.Contains("[") || msg.Contains("]") || msg.Contains("<") || msg.Contains(">")) return true;
-                if (chatsIn3Seconds > 6) return true;
-
                 chatsIn3Seconds++;
                 DelayedTask.Do(3f, () => chatsIn3Seconds--);
+                if (chatsIn3Seconds > 6) return true;
+
 
                 shouldWrite = false;
 
@@ -774,10 +774,10 @@ public class PlayerControlAnticheat : NetObjectAnticheat
         if (rpcCall == RpcCalls.SendQuickChat)
         {
             if (!isOwner) return true;
-            if (chatsIn3Seconds > 6) return true;
-
             chatsIn3Seconds++;
             DelayedTask.Do(3f, () => chatsIn3Seconds--);
+            if (chatsIn3Seconds > 6) return true;
+
         }
         if (rpcCall == RpcCalls.SetLevel)
         {
