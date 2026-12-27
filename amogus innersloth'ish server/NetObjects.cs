@@ -11,6 +11,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using System.Text.RegularExpressions;
 using static InnerNetServer;
 public abstract class InnerNetObject
 {
@@ -623,7 +624,7 @@ public class NormalGameManager : GameManager
 }
 public abstract class NetObjectAnticheat
 {
-    public abstract bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite);
+    public abstract bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result);
 }
 public class PlayerControlAnticheat : NetObjectAnticheat
 {
@@ -631,7 +632,7 @@ public class PlayerControlAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -725,6 +726,26 @@ public class PlayerControlAnticheat : NetObjectAnticheat
                 var msg = reader.ReadString();
                 if (msg.Length >= 120) return true;
                 if (msg.Contains("[") || msg.Contains("]") || msg.Contains("<") || msg.Contains(">")) return true;
+                shouldWrite = false;
+
+                var resultstr = msg;
+                var numMatches = Regex.Matches(resultstr, @"\d");
+
+                if (numMatches.Count > 5)
+                {
+                    resultstr = Regex.Replace(resultstr, @"\d", "*");
+                }
+
+                foreach (var str in censoredWords)
+                {
+                    resultstr = Regex.Replace(resultstr, $@"{str}", new string('*', str.Length), RegexOptions.IgnoreCase);
+                }
+
+                result.StartMessage(2);
+                result.WritePacked(_object.NetId);
+                result.Write((byte)RpcCalls.SendChat);
+                result.Write(resultstr);
+                result.EndMessage();
             }
             catch (Exception ex)
             {
@@ -1135,6 +1156,27 @@ public class PlayerControlAnticheat : NetObjectAnticheat
     public bool HasSentSetPetStr = false;
     public bool HasSentSetNamePlateStr = false;
     public PlayerControl _object;
+    public string[] censoredWords = [ // pls someone add more for me i dont wanna do research for ts
+        "nigger",
+        "nigg",
+        "faggot",
+        "fag",
+        "fg",
+        "speed",
+        "fuck",
+        "fucking",
+        "sex",
+        "discord",
+        ".com",
+        ".net",
+        ".xyz",
+        ".org",
+        ".gg",
+        "kys",
+        "dih",
+        "dick",
+        "pussy",
+        ];
 }
 public class PlayerPhysicsAnticheat : NetObjectAnticheat
 {
@@ -1142,7 +1184,7 @@ public class PlayerPhysicsAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1181,7 +1223,7 @@ public class CustomNetworkTransformAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1203,7 +1245,7 @@ public class VoteBanSystemAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1227,7 +1269,7 @@ public class NetworkedPlayerInfoAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1249,7 +1291,7 @@ public class LobbyBehaviourAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1348,7 +1390,7 @@ public class MeetingHudAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);
@@ -1420,7 +1462,7 @@ public class ShipStatusAnticheat : NetObjectAnticheat
     {
         _object = obj;
     }
-    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite)
+    public override bool RpcAntiCheatCheck(Game game, Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, Player sendTarget, out bool shouldWrite, MessageWriter result)
     {
         shouldWrite = true;
         var reader = MessageReader.Get(innerReader);

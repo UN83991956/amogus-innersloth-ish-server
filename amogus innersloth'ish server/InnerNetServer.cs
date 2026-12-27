@@ -412,11 +412,11 @@ public class InnerNetServer
             allObjects.Add(npi);
             AllPlayers.Add(npi);
         }
-        bool RpcAntiCheatCheck(Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, InnerNetObject netObj, Player sendTarget, out bool shouldWrite)
+        bool RpcAntiCheatCheck(Player source, SendOption sendOption, byte parentTag, MessageReader innerReader, byte callId, InnerNetObject netObj, Player sendTarget, out bool shouldWrite, MessageWriter result)
         {
             if (netObj.Anticheat != null)
             {
-                return netObj.Anticheat.RpcAntiCheatCheck(this, source, sendOption, parentTag, innerReader, callId, sendTarget, out shouldWrite);
+                return netObj.Anticheat.RpcAntiCheatCheck(this, source, sendOption, parentTag, innerReader, callId, sendTarget, out shouldWrite, result);
             }
             shouldWrite = true;
             return false;
@@ -528,7 +528,7 @@ public class InnerNetServer
                             continue;
                         }
                         var callId = innerReader.ReadByte();
-                        if (RpcAntiCheatCheck(player, sendOption, parentTag, innerReader, callId, netObj, sendTarget, out shouldWrite))
+                        if (RpcAntiCheatCheck(player, sendOption, parentTag, innerReader, callId, netObj, sendTarget, out shouldWrite, result))
                         {
                             KickPlayer(player, true, DisconnectReason.Hacking);
                             shouldWrite = false;
