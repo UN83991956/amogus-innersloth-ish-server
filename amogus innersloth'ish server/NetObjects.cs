@@ -590,7 +590,7 @@ public class FungleShipStatus : ShipStatus
 }
 public class GameManager : InnerNetObject
 {
-    public GameManager() : base(10)
+    public GameManager(uint spawnId = 10) : base(spawnId)
     {
     }
     public override void HandleRpc(byte rpcCall, MessageReader reader)
@@ -602,13 +602,11 @@ public class GameManager : InnerNetObject
     public override void Deserialize(MessageReader reader, bool initialState)
     {
     }
-    public new uint SpawnId = 10;
 }
 public class HnSGameManager : GameManager
 {
-    public HnSGameManager()
+    public HnSGameManager() : base(9)
     {
-        SpawnId = 9;
     }
 }
 public class NormalGameManager : GameManager
