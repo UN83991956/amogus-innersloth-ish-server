@@ -112,7 +112,6 @@ public class InnerNetServer
         }
         public void OnPlayerLeft(Player player, DisconnectReason reason)
         {
-            Console.WriteLine(Clients.Contains(player));
             if (!Clients.Contains(player)) return;
             var npi = AllPlayers.FirstOrDefault(x => x.ClientId == player.ClientId);
             if (npi != null)
@@ -204,7 +203,7 @@ public class InnerNetServer
             w.Write(Host.ClientId);
             w.Write(player.PlayerName);
             player.PSD.Serialize(w);
-            w.WritePacked(420U);
+            w.WritePacked(player.PlayerProgress.Level);
             w.Write("idk");
             w.Write(player.FriendCode);
             w.EndMessage();
@@ -212,6 +211,7 @@ public class InnerNetServer
             Broadcast(w);
 
             w.Recycle();
+
             player.limboState = LimboStates.NotLimbo;
             if (GameState == GameStates.Ended)
             {
@@ -480,11 +480,13 @@ public class InnerNetServer
                     break;
                 }
                 MessageReader innerReader = null;
+                MessageReader innerReader2 = null;
                 try
                 {
                     shouldWrite = true;
                     innerReader = reader.ReadMessage();
-                    var tag = innerReader.Tag;
+                    innerReader2 = MessageReader.Get(innerReader);
+                    var tag = innerReader2.Tag;
                     if ((tag < 1 || tag == 3 || tag > 7) && tag != 207)
                     {
                         KickPlayer(player, true, DisconnectReason.Hacking);
@@ -494,7 +496,7 @@ public class InnerNetServer
                     }
                     if (tag == 1)
                     {
-                        var netId = innerReader.ReadPackedUInt32();
+                        var netId = innerReader2.ReadPackedUInt32();
                         var netObj = allObjects.FirstOrDefault(x => x.NetId == netId);
                         if (netObj != null)
                         {
@@ -524,22 +526,22 @@ public class InnerNetServer
                     }
                     if (tag == 2)
                     {
-                        var netId = innerReader.ReadPackedUInt32();
+                        var netId = innerReader2.ReadPackedUInt32();
                         var netObj = allObjects.FirstOrDefault(x => x.NetId == netId);
                         if (netObj == null)
                         {
                             shouldWrite = false;
                             continue;
                         }
-                        var callId = innerReader.ReadByte();
-                        if (RpcAntiCheatCheck(player, sendOption, parentTag, innerReader, callId, netObj, sendTarget, out shouldWrite, result))
+                        var callId = innerReader2.ReadByte();
+                        if (RpcAntiCheatCheck(player, sendOption, parentTag, innerReader2, callId, netObj, sendTarget, out shouldWrite, result))
                         {
                             KickPlayer(player, true, DisconnectReason.Hacking);
                             shouldWrite = false;
                             succeed = false;
                             break;
                         }
-                        netObj.HandleRpc(callId, innerReader);
+                        netObj.HandleRpc(callId, innerReader2);
                     }
                     if (tag == 4)
                     {
@@ -552,10 +554,29 @@ public class InnerNetServer
                         }
                         try
                         {
-                            var spawnId = innerReader.ReadPackedUInt32();
-                            var ownerId = innerReader.ReadPackedInt32();
-                            innerReader.ReadByte(); // who cares about spawn flags
-                            var length = innerReader.ReadPackedInt32();
+                            bool check(uint id, uint spawnId)
+                            {
+                                var obj = allObjects.FirstOrDefault(x => x.NetId == id);
+                                if (obj != null)
+                                {
+                                    if (obj.SpawnId != spawnId)
+                                    {
+                                        foreach (var _obj in allObjects)
+                                        {
+                                            Console.WriteLine($"{_obj.GetType().Name} netid {_obj.NetId} spawnid {_obj.SpawnId}");
+                                        } 
+                                        KickPlayer(player, true, DisconnectReason.Hacking);
+                                        shouldWrite = false;
+                                        succeed = false;
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            }
+                            var spawnId = innerReader2.ReadPackedUInt32();
+                            var ownerId = innerReader2.ReadPackedInt32();
+                            innerReader2.ReadByte(); // who cares about spawn flags
+                            var length = innerReader2.ReadPackedInt32();
                             int realLength = 1;
                             if (spawnId == 0U)
                             {
@@ -566,12 +587,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new SkeldShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 1U)
@@ -583,13 +605,14 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new MeetingHud();
 
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 2U)
@@ -601,12 +624,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new LobbyBehaviour();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 4U)
@@ -618,21 +642,22 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new PlayerControl();
 
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
-                                netId = innerReader.ReadPackedUInt32();
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
+                                netId = innerReader2.ReadPackedUInt32();
                                 obj.MyPhysics.NetId = netId;
                                 obj.MyPhysics.OwnerId = ownerId;
-                                obj.MyPhysics.Deserialize(innerReader.ReadMessage(), true);
-                                netId = innerReader.ReadPackedUInt32();
+                                obj.MyPhysics.Deserialize(innerReader2.ReadMessage(), true);
+                                netId = innerReader2.ReadPackedUInt32();
                                 obj.NetTransform.NetId = netId;
                                 obj.NetTransform.OwnerId = ownerId;
-                                obj.NetTransform.Deserialize(innerReader.ReadMessage(), true);
+                                obj.NetTransform.Deserialize(innerReader2.ReadMessage(), true);
 
                                 obj.Data = AllPlayers.FirstOrDefault(x => x.ClientId == ownerId)!;
                                 obj.PlayerId = obj.Data.PlayerId;
@@ -658,12 +683,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new MiraShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 6U)
@@ -675,12 +701,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new PolusShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 8U)
@@ -692,12 +719,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new AirshipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 9U || spawnId == 10U)
@@ -709,12 +737,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
-                                var obj = new NullNetObject(); // who cares tbh i'll do ts later
+                                GameManager obj = spawnId == 9U ? new HnSGameManager() : new NormalGameManager();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 12U)
@@ -726,12 +755,13 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new VoteBanSystem();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else if (spawnId == 11U)
@@ -750,24 +780,26 @@ public class InnerNetServer
                                     succeed = false;
                                     break;
                                 }
-                                var netId = innerReader.ReadPackedUInt32();
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
                                 if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
                                 var obj = new FungleShipStatus();
                                 obj.NetId = netId;
                                 obj.OwnerId = ownerId;
-                                obj.Deserialize(innerReader.ReadMessage(), true);
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
                                 allObjects.Add(obj);
                             }
                             else
                             {
                                 for (int i = 0; i < length; i++)
                                 {
-                                    var netId = innerReader.ReadPackedUInt32();
+                                    var netId = innerReader2.ReadPackedUInt32();
+                                    if (check(netId, spawnId)) break;
                                     if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
-                                    var obj = new NullNetObject();
+                                    var obj = new NullNetObject(spawnId);
                                     obj.NetId = netId;
                                     obj.OwnerId = ownerId;
-                                    obj.Deserialize(innerReader.ReadMessage(), true);
+                                    obj.Deserialize(innerReader2.ReadMessage(), true);
                                     allObjects.Add(obj);
                                 }
                             }
@@ -779,7 +811,7 @@ public class InnerNetServer
                     }
                     if (tag == 5)
                     {
-                        var targetId = innerReader.ReadPackedUInt32();
+                        var targetId = innerReader2.ReadPackedUInt32();
                         var netObj = allObjects.FirstOrDefault(x => x.NetId == targetId);
 
                         if (netObj as NetworkedPlayerInfo != null)
@@ -829,7 +861,7 @@ public class InnerNetServer
                     {
                         try
                         {
-                            var theirClientIdAllegedly = innerReader.ReadPackedInt32();
+                            var theirClientIdAllegedly = innerReader2.ReadPackedInt32();
                             if (theirClientIdAllegedly != player.ClientId)
                             {
                                 KickPlayer(player, true, DisconnectReason.Hacking);
@@ -837,7 +869,7 @@ public class InnerNetServer
                                 succeed = false;
                                 break;
                             }
-                            var sceneName = innerReader.ReadString();
+                            var sceneName = innerReader2.ReadString();
                             if (sceneName == "OnlineGame")
                             {
                                 if (player.InScene)
@@ -876,7 +908,7 @@ public class InnerNetServer
                                 succeed = false;
                                 break;
                             }
-                            var srcClientId = innerReader.ReadPackedInt32();
+                            var srcClientId = innerReader2.ReadPackedInt32();
                             if (srcClientId != player.ClientId)
                             {
                                 KickPlayer(player, true, DisconnectReason.Hacking);
@@ -904,11 +936,11 @@ public class InnerNetServer
                 }
                 finally
                 {
-                    if (innerReader != null)
+                    if (innerReader2 != null)
                     {
                         if (shouldWrite)
                         {
-                            result.CopyFrom(innerReader);
+                            result.CopyFrom(innerReader2);
                         }
                     }
                 }

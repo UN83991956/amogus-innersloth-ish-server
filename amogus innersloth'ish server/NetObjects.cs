@@ -15,6 +15,10 @@ using System.Text.RegularExpressions;
 using static InnerNetServer;
 public abstract class InnerNetObject
 {
+    public InnerNetObject(uint spawnId)
+    {
+        SpawnId = spawnId;
+    }
     public abstract void Deserialize(MessageReader reader, bool initialState);
     public abstract void Serialize(MessageWriter writer, bool initialState);
     public abstract void HandleRpc(byte callId, MessageReader reader);
@@ -25,7 +29,7 @@ public abstract class InnerNetObject
 }
 public class NullNetObject : InnerNetObject
 {
-    public NullNetObject()
+    public NullNetObject(uint spawnId) : base(spawnId)
     {
     }
     public override void Deserialize(MessageReader reader, bool initialState)
@@ -41,7 +45,7 @@ public class NullNetObject : InnerNetObject
 }
 public class LobbyBehaviour : InnerNetObject
 {
-    public LobbyBehaviour()
+    public LobbyBehaviour() : base(2)
     {
         Anticheat = new LobbyBehaviourAnticheat(this);
     }
@@ -54,11 +58,10 @@ public class LobbyBehaviour : InnerNetObject
     public override void HandleRpc(byte callId, MessageReader reader)
     {
     }
-    public new uint SpawnId = 2;
 }
 public class PlayerControl : InnerNetObject
 {
-    public PlayerControl()
+    public PlayerControl() : base(4)
     {
         MyPhysics = new();
         NetTransform = new(this);
@@ -155,11 +158,10 @@ public class PlayerControl : InnerNetObject
     public NetworkedPlayerInfo Data;
     public PlayerPhysics MyPhysics;
     public CustomNetworkTransform NetTransform;
-    public new uint SpawnId = 4;
 }
 public class NetworkedPlayerInfo : InnerNetObject
 {
-    public NetworkedPlayerInfo()
+    public NetworkedPlayerInfo() : base(11)
     {
         Anticheat = new NetworkedPlayerInfoAnticheat(this);
     }
@@ -349,11 +351,10 @@ public class NetworkedPlayerInfo : InnerNetObject
     public bool IsDead;
     public bool WasEjected;
     private PlayerControl _object;
-    public new uint SpawnId = 11;
 }
 public class PlayerPhysics : InnerNetObject
 {
-    public PlayerPhysics()
+    public PlayerPhysics() : base(4)
     {
         Anticheat = new PlayerPhysicsAnticheat(this);
     }
@@ -369,11 +370,10 @@ public class PlayerPhysics : InnerNetObject
     {
         
     }
-    public new uint SpawnId = 4;
 }
 public class CustomNetworkTransform : InnerNetObject
 {
-    public CustomNetworkTransform(PlayerControl pc)
+    public CustomNetworkTransform(PlayerControl pc) : base(4)
     {
         myPlayer = pc;
         Anticheat = new CustomNetworkTransformAnticheat(this);
@@ -463,11 +463,10 @@ public class CustomNetworkTransform : InnerNetObject
     private Vector2 lastPosSent;
 
     Vector2 position = new();
-    public new uint SpawnId = 4;
 }
 public class MeetingHud : InnerNetObject
 {
-    public MeetingHud()
+    public MeetingHud() : base(1)
     {
         Anticheat = new MeetingHudAnticheat(this);
     }
@@ -518,11 +517,10 @@ public class MeetingHud : InnerNetObject
         public bool DidVote = false;
     }
     public PlayerVoteArea[] playerStates = new PlayerVoteArea[0];
-    public new uint SpawnId = 1;
 }
 public class VoteBanSystem : InnerNetObject
 {
-    public VoteBanSystem()
+    public VoteBanSystem() : base(12)
     {
         Anticheat = new VoteBanSystemAnticheat(this);
     }
@@ -538,11 +536,10 @@ public class VoteBanSystem : InnerNetObject
     {
         
     }
-    public new uint SpawnId = 12;
 }
 public class ShipStatus : InnerNetObject
 {
-    public ShipStatus() 
+    public ShipStatus() : base(0)
     {
         Anticheat = new ShipStatusAnticheat(this);
     }
@@ -555,7 +552,6 @@ public class ShipStatus : InnerNetObject
     public override void Serialize(MessageWriter writer, bool initialState)
     {
     }
-    public new uint SpawnId = 0;
 }
 public class SkeldShipStatus : ShipStatus
 {
@@ -594,7 +590,7 @@ public class FungleShipStatus : ShipStatus
 }
 public class GameManager : InnerNetObject
 {
-    public GameManager()
+    public GameManager() : base(10)
     {
     }
     public override void HandleRpc(byte rpcCall, MessageReader reader)
