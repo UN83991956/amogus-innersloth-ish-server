@@ -561,10 +561,6 @@ public class InnerNetServer
                                 {
                                     if (obj.SpawnId != spawnId)
                                     {
-                                        foreach (var _obj in allObjects)
-                                        {
-                                            Console.WriteLine($"{_obj.GetType().Name} netid {_obj.NetId} spawnid {_obj.SpawnId}");
-                                        } 
                                         KickPlayer(player, true, DisconnectReason.Hacking);
                                         shouldWrite = false;
                                         succeed = false;
