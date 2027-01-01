@@ -56,6 +56,7 @@ public class InnerNetServer
         public DelayedTask finalExpireTimer = null!;
         public bool ExtensionAvailable = true;
         public int ExtensionId = 0;
+        public int CreatorId;
         public bool IsPublic = false;
         DateTime createdTime = DateTime.Now;
         public DateTime StartedTime;
@@ -68,9 +69,16 @@ public class InnerNetServer
         }
         public List<Player> recentClients = new();
         public Dictionary<string, string> chatLogs = new();
-        public Game(int gameId)
+        public Game(int gameId, int creatorId)
         {
             GameId = gameId;
+            CreatorId = creatorId;
+            DelayedTask.Do(60f, () => {
+                if (Host == null)
+                {
+                    Dispose();
+                }
+            });
         }
         public void Broadcast(MessageWriter writer, Player source = null)
         {
@@ -787,17 +795,21 @@ public class InnerNetServer
                             }
                             else
                             {
-                                for (int i = 0; i < length; i++)
+                                realLength = 1;
+                                if (length != realLength)
                                 {
-                                    var netId = innerReader2.ReadPackedUInt32();
-                                    if (check(netId, spawnId)) break;
-                                    if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
-                                    var obj = new NullNetObject(spawnId);
-                                    obj.NetId = netId;
-                                    obj.OwnerId = ownerId;
-                                    obj.Deserialize(innerReader2.ReadMessage(), true);
-                                    allObjects.Add(obj);
+                                    shouldWrite = false;
+                                    succeed = false;
+                                    break;
                                 }
+                                var netId = innerReader2.ReadPackedUInt32();
+                                if (check(netId, spawnId)) break;
+                                if (allObjects.FirstOrDefault(x => x.NetId == netId) != null) continue;
+                                var obj = new NullNetObject(spawnId);
+                                obj.NetId = netId;
+                                obj.OwnerId = ownerId;
+                                obj.Deserialize(innerReader2.ReadMessage(), true);
+                                allObjects.Add(obj);
                             }
                         }
                         catch (Exception ex)
@@ -958,7 +970,7 @@ public class InnerNetServer
 
             foreach (var plr in Clients.ToArray())
             {
-                InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.ServerRequest, "server shutting down!");
+                InnerNetServer.Instance?.DisconnectPlayer(plr, DisconnectReason.ServerRequest);
             }
             InnerNetServer.Instance.games.Remove(this);
             GC.SuppressFinalize(this);
@@ -1048,24 +1060,29 @@ public class InnerNetServer
                 }
                 if (tag == 0)
                 {
-                    if (player.ClientId < 0) continue;
+                    if (player.ClientId < 0 || player.currentGame != null) continue;
+                    if (games.FindAll(x => x.CreatorId == player.ClientId).Count > 3)
+                    {
+                        DisconnectPlayer(player, DisconnectReason.ServerFull);
+                        break;
+                    }
                     var newGameId = GameCodeParser.GenerateCode(6);
-                    var w = MessageWriter.Get(SendOption.Reliable);
 
                     var gameOptions = GameOptionsFactory.FromNetworkMessageWithSize(reader);
-                    if (gameOptions.MaxPlayers < 1 || gameOptions.MaxPlayers > 15)
+                    if (gameOptions.MaxPlayers > 15)
                     {
                         DisconnectPlayer(player, DisconnectReason.Hacking, "");
                         continue;
                     }
-                    var newGame = new Game(newGameId);
+                    var newGame = new Game(newGameId, player.ClientId);
+                    newGame.GameOptions = gameOptions;
                     games.Add(newGame);
+                    var w = MessageWriter.Get(SendOption.Reliable);
                     w.StartMessage(0);
                     w.Write(newGameId);
                     w.EndMessage();
                     InnerNetServer.Instance.SendTo(w, player);
                     w.Recycle();
-                    newGame.GameOptions = gameOptions;
                 }
                 if (tag == 1)
                 {
@@ -1388,6 +1405,7 @@ public class InnerNetServer
     {
         Player player = null;
         MessageReader handshakeData = args.HandshakeData;
+        var address = args.Connection.EndPoint.Address.ToString();
         try
         {
             if (args.HandshakeData.Length < 5)
@@ -1413,7 +1431,6 @@ public class InnerNetServer
             handshakeData.ReadUInt32();
             player = new Player(args.Connection, playerName);
             player.PSD = psd;
-            var address = args.Connection.EndPoint.Address.ToString();
             player.PlayerProgress = ProgressionManager.Instance.GetPlayerProgressFromAddress(address);
             if (AuthManager.Instance != null)
             {
@@ -1441,7 +1458,12 @@ public class InnerNetServer
         {
             return;
         }
-
+        var count = allClients.FindAll(x => address == x.connection.EndPoint.Address.ToString()).Count;
+        if (count > 20)
+        {
+            DisconnectPlayer(player, DisconnectReason.ConnectionLimit);
+            return;
+        }
         var udpConnection = (UdpConnection)args.Connection;
         udpConnection.KeepAliveInterval = 1500;
         udpConnection.DisconnectTimeoutMs = 6000;
