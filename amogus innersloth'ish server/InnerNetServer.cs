@@ -1247,7 +1247,6 @@ public class InnerNetServer
                     }
                     if (game.Clients.FirstOrDefault(x => x == player) == null)
                     {
-                        DisconnectPlayer(player, DisconnectReason.Hacking);
                         continue;
                     }
                     if (player != game.Host)
