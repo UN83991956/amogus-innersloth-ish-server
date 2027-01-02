@@ -1027,7 +1027,7 @@ public class PlayerControlAnticheat : NetObjectAnticheat
             {
                 reader.ReadPackedInt32();
                 var secs = reader.ReadSByte();
-                if (secs != 1)
+                if (secs != -1)
                 {
                     if (!isHost) return true;
                 }
